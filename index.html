@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluxoLab — Fluxogramas de Projetos</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--line:#e2e5ea;--text:#1f2633;--muted:#6b7385;--accent:#2f6fed;--accent-soft:#e8f0fe;--danger:#d93f3f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:var(--bg);font-size:14px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:290px 1fr;height:100vh}
+body.noside #app{grid-template-columns:1fr}
+body.noside #side{display:none}
+
+/* ---------- sidebar ---------- */
+#side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{font-weight:700;font-size:18px;padding:16px 16px 10px;display:flex;align-items:center;gap:8px}
+.logo{color:var(--accent);font-size:20px}
+.wide{margin:0 16px 12px;width:calc(100% - 32px)}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600}
+.primary:hover{filter:brightness(1.08)}
+.danger{background:var(--danger);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600}
+.ghost{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.ghost:hover{background:#f6f7f9}
+.tabs{display:flex;margin:0 16px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:8px 4px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.search{margin:10px 16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;outline:none}
+.search:focus{border-color:var(--accent)}
+#list{flex:1;overflow:auto;padding:0 8px 8px}
+.folder{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:12px 8px 4px;font-weight:600}
+.item{position:relative;padding:8px 10px;border-radius:8px;cursor:pointer}
+.item:hover{background:#f3f5f8}
+.item.active{background:var(--accent-soft)}
+.iname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
+.imeta{font-size:12px;color:var(--muted);margin-top:2px}
+.idesc{font-size:12px;color:var(--muted);margin-top:2px}
+.iact{position:absolute;right:6px;top:6px;display:none;gap:2px;background:inherit}
+.item:hover .iact{display:flex}
+.iact button{border:0;background:#fff;border-radius:6px;width:26px;height:26px;font-size:13px;box-shadow:0 0 0 1px var(--line)}
+.iact button:hover{background:var(--accent-soft)}
+.tplitem .thumb{height:90px;border:1px solid var(--line);border-radius:6px;background:#fafbfc;margin-bottom:6px;overflow:hidden;pointer-events:none}
+.tplitem .thumb svg{width:100%;height:100%}
+.empty{color:var(--muted);text-align:center;padding:24px 12px;font-size:13px}
+.sidefoot{border-top:1px solid var(--line);padding:10px 16px 14px}
+.sidefoot .row{display:flex;gap:8px;margin-top:6px}
+.sidefoot .row button{flex:1}
+.muted{color:var(--muted)}.small{font-size:12px}
+
+/* ---------- toolbar ---------- */
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb{background:none;border:1px solid transparent;border-radius:6px;padding:5px 8px;min-width:30px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.tb:hover{background:#f1f3f6}
+.tb.on{background:var(--accent-soft);border-color:#c9dafc;color:var(--accent)}
+.tb:disabled{opacity:.35;cursor:default;background:none}
+.tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.grow{flex:1}
+.docname{border:1px solid transparent;border-radius:6px;padding:5px 8px;font-weight:600;font-size:15px;width:220px;background:none;outline:none}
+.docname:hover{border-color:var(--line)}.docname:focus{border-color:var(--accent);background:#fff}
+.grp{display:inline-flex;align-items:center;gap:2px}
+.grp.disabled{opacity:.35;pointer-events:none}
+.sw{width:20px;height:20px;border-radius:50%;border:2px solid;padding:0;margin:0 1px}
+.sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent)}
+.mwrap{position:relative}
+.menu{display:none;position:absolute;top:36px;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(20,30,50,.15);padding:6px;z-index:30;min-width:220px}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;gap:8px;align-items:center}
+.menu button:hover{background:#f1f3f6}
+.menu button.on{color:var(--accent);font-weight:600}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+/* ---------- stage ---------- */
+#stage{position:relative;flex:1;overflow:hidden;background-color:#fbfbfc;background-image:radial-gradient(#d5d9e0 1.1px,transparent 1.2px);user-select:none;-webkit-user-select:none}
+#canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#canvas.panning{cursor:grabbing}
+.node{cursor:move}
+.node .shape{transition:stroke-width .1s}
+.node:hover .shape{filter:drop-shadow(0 2px 4px rgba(30,40,60,.15))}
+.node.sel .shape{stroke:var(--accent);stroke-width:3px;filter:drop-shadow(0 0 6px rgba(47,111,237,.35))}
+.handle{cursor:crosshair}
+.handle circle{transition:r .1s}
+.handle:hover circle{r:11}
+.edge{cursor:pointer}
+.edge:hover .vis{stroke:#5b6b8a}
+.edge.sel .vis{stroke:var(--accent);stroke-width:3px}
+#overlay{pointer-events:none}
+#editor{position:absolute;display:none;z-index:10;border:2px solid var(--accent);border-radius:8px;background:#fff;resize:none;overflow:hidden;text-align:center;outline:none;padding:0 6px;font-family:inherit;color:var(--text);box-shadow:0 4px 16px rgba(47,111,237,.25);white-space:pre-wrap}
+#zoombar{position:absolute;right:14px;bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;box-shadow:0 4px 14px rgba(20,30,50,.08);z-index:5}
+#zoombar button{border:0;background:none;width:34px;height:34px;font-size:16px}
+#zoombar button:hover{background:#f1f3f6}
+#zoomPct{min-width:52px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer}
+#emptyHint{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;color:var(--muted);text-align:center;line-height:1.7}
+#status{display:flex;justify-content:space-between;gap:12px;padding:5px 12px;font-size:12px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden}
+
+/* ---------- modais ---------- */
+.modal{position:fixed;inset:0;background:rgba(20,26,38,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.open{display:flex}
+.box{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:22px;max-width:100%;max-height:100%;overflow:auto}
+.box h3{margin:0 0 6px;font-size:18px}
+.box p{margin:0 0 14px;color:var(--muted)}
+.box .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.field{display:block;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;outline:none}
+.field:focus{border-color:var(--accent)}
+.fields{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:12px 0 16px}
+.fields label{font-size:12px;color:var(--muted);display:block}
+.fields label .field{margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;text-align:left;transition:.12s}
+.card:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(47,111,237,.15);transform:translateY(-1px)}
+.card .thumb{height:110px;border-radius:6px;background:#fafbfc;margin-bottom:8px;overflow:hidden;pointer-events:none}
+.card .thumb svg{width:100%;height:100%}
+.card b{display:block}
+.card span{font-size:12px;color:var(--muted)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}
+kbd{background:#f1f3f6;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-family:inherit;font-size:12px;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%) translateY(20px);background:#1f2633;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;z-index:200;font-size:13px}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:800px){#app{grid-template-columns:1fr}#side{position:fixed;z-index:50;left:0;top:0;bottom:0;width:280px;box-shadow:0 0 40px rgba(0,0,0,.2)}.docname{width:140px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><span class="logo">◆</span> FluxoLab</div>
+    <button class="primary wide" id="btnNew">+ Novo fluxograma</button>
+    <div class="tabs"><button data-tab="docs" class="on">Meus fluxogramas</button><button data-tab="tpls">Modelos</button></div>
+    <input id="search" class="search" placeholder="Buscar por nome, pasta ou texto…">
+    <div id="list"></div>
+    <div class="sidefoot">
+      <div class="muted small">Backup completo (fluxogramas + modelos)</div>
+      <div class="row"><button class="ghost" id="btnBackup" title="Baixar um arquivo .json com tudo">⭳ Exportar</button><button class="ghost" id="btnRestore" title="Restaurar de um arquivo .json">⭱ Importar</button></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="toolbar">
+      <button class="tb" id="btnSide" title="Mostrar/ocultar painel">☰</button>
+      <input id="docName" class="docname" spellcheck="false" title="Nome do fluxograma (clique para renomear)">
+      <span class="sep"></span>
+      <button class="tb" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+      <button class="tb" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button class="tb" id="btnAddChild" title="Adicionar subtópico ao nó selecionado (Tab)">＋ Subtópico</button>
+      <button class="tb" id="btnAddSib" title="Adicionar tópico irmão (Enter)">＋ Irmão</button>
+      <button class="tb" id="btnAddFree" title="Novo nó solto (ou duplo clique no fundo)">＋ Nó</button>
+      <span class="sep"></span>
+      <div class="grp" id="fmtNode">
+        <button class="tb" data-shape="rect" title="Processo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/></svg></button>
+        <button class="tb" data-shape="round" title="Início / Fim"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/></svg></button>
+        <button class="tb" data-shape="diamond" title="Decisão"><svg viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12Z"/></svg></button>
+        <button class="tb" data-shape="ellipse" title="Elipse"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.5" ry="7"/></svg></button>
+        <button class="tb" data-shape="para" title="Entrada / Dados"><svg viewBox="0 0 24 24"><path d="M6 6H22L18 18H2Z"/></svg></button>
+        <button class="tb" data-shape="note" title="Nota"><svg viewBox="0 0 24 24"><path d="M4 4H16L20 8V20H4Z M16 4V8H20"/></svg></button>
+        <span class="sep"></span>
+        <span id="swatches" class="grp"></span>
+        <span class="sep"></span>
+        <button class="tb" id="btnBold" title="Negrito (Ctrl+B)"><b>B</b></button>
+        <button class="tb" id="btnDel" title="Excluir (Delete)">🗑</button>
+      </div>
+      <div class="grp" id="fmtEdge" style="display:none">
+        <button class="tb" id="btnEdgeLabel" title="Escrever texto na linha (duplo clique na linha)">✎ Texto da linha</button>
+        <button class="tb" id="btnEdgeFlip" title="Inverter direção da seta">⇄ Inverter</button>
+        <button class="tb" id="btnEdgeDel" title="Excluir linha (Delete)">🗑</button>
+      </div>
+      <span class="grow"></span>
+      <div class="mwrap"><button class="tb" data-menu="mLines" title="Estilo das conexões">〰 Linhas ▾</button>
+        <div class="menu" id="mLines">
+          <button data-edge-style="curve">⌒ Curvas</button>
+          <button data-edge-style="straight">╱ Retas</button>
+          <button data-edge-style="elbow">┐ Ortogonais</button>
+          <hr><button id="btnArrows">➜ Mostrar setas</button>
+        </div></div>
+      <div class="mwrap"><button class="tb" data-menu="mLayout" title="Organizar automaticamente">⚡ Organizar ▾</button>
+        <div class="menu" id="mLayout">
+          <button data-layout="mind">✳ Mapa mental (centro)</button>
+          <button data-layout="h">→ Horizontal</button>
+          <button data-layout="v">↓ Vertical (fluxograma)</button>
+        </div></div>
+      <div class="mwrap"><button class="tb" data-menu="mExport" title="Exportar / importar">⭳ Exportar ▾</button>
+        <div class="menu" id="mExport">
+          <button id="exPNG">🖼 Imagem PNG</button>
+          <button id="exSVG">✒ Vetor SVG</button>
+          <button id="exJSON">{ } Arquivo deste fluxograma (.json)</button>
+          <hr><button id="imJSON">⭱ Importar fluxograma (.json)</button>
+        </div></div>
+      <button class="tb" id="btnSaveTpl" title="Arquivar este fluxograma como modelo reutilizável">☆ Salvar como modelo</button>
+      <button class="tb" id="btnHelp" title="Atalhos e ajuda">?</button>
+    </header>
+
+    <div id="stage">
+      <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a93a6"/></marker></defs>
+        <g id="vp"><g id="layer"></g><g id="overlay"></g></g>
+      </svg>
+      <textarea id="editor" spellcheck="false"></textarea>
+      <div id="emptyHint"><div><b>Fluxograma vazio</b><br>Dê um duplo clique no fundo ou pressione <kbd>Tab</kbd> para criar o primeiro tópico.</div></div>
+      <div id="zoombar">
+        <button id="zOut" title="Diminuir zoom (Ctrl −)">−</button>
+        <span id="zoomPct" title="Voltar para 100%">100%</span>
+        <button id="zIn" title="Aumentar zoom (Ctrl +)">+</button>
+        <button id="zFit" title="Ajustar à tela (Ctrl 0)">⤢</button>
+      </div>
+    </div>
+    <footer id="status"><span id="statusL">Pronto</span><span>Tab: subtópico · Enter: irmão · Duplo clique: editar · Arraste o ⊕ até outro nó para conectar · Shift+arrastar: selecionar vários</span></footer>
+  </main>
+</div>
+
+<!-- novo fluxograma -->
+<div class="modal" id="newModal">
+  <div class="box" style="width:860px">
+    <h3>Novo fluxograma</h3>
+    <p>Escolha um modelo para começar. Seus modelos salvos aparecem aqui também.</p>
+    <div class="fields">
+      <label>Nome<input class="field" id="newName" placeholder="Ex.: Projeto Site Institucional"></label>
+      <label>Pasta (opcional)<input class="field" id="newFolder" list="folderList" placeholder="Ex.: Clientes"></label>
+    </div>
+    <div class="grid" id="tplGrid"></div>
+    <div class="btns"><button class="ghost" data-close>Cancelar</button></div>
+  </div>
+</div>
+
+<!-- ajuda -->
+<div class="modal" id="helpModal">
+  <div class="box" style="width:560px">
+    <h3>Atalhos e dicas</h3>
+    <p>Tudo é salvo automaticamente neste navegador. Use “Exportar” na barra lateral para fazer backup.</p>
+    <div class="keys">
+      <kbd>Tab</kbd><span>Criar subtópico do nó selecionado</span>
+      <kbd>Enter</kbd><span>Criar tópico irmão (mesmo pai)</span>
+      <kbd>Duplo clique</kbd><span>Editar texto (no fundo: cria um nó novo)</span>
+      <kbd>Digitar</kbd><span>Com um nó selecionado, começa a escrever substituindo o texto</span>
+      <kbd>F2</kbd><span>Editar o texto do nó selecionado</span>
+      <kbd>Shift+Enter</kbd><span>Quebra de linha durante a edição</span>
+      <kbd>Esc</kbd><span>Cancelar edição / limpar seleção</span>
+      <kbd>Delete</kbd><span>Excluir seleção</span>
+      <kbd>Setas</kbd><span>Navegar entre os nós</span>
+      <kbd>Ctrl + Setas</kbd><span>Mover os nós selecionados</span>
+      <kbd>Ctrl+C / X / V</kbd><span>Copiar, recortar e colar nós</span>
+      <kbd>Ctrl+D</kbd><span>Duplicar seleção</span>
+      <kbd>Ctrl+A</kbd><span>Selecionar tudo</span>
+      <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Desfazer / refazer</span>
+      <kbd>Shift+arrastar</kbd><span>Selecionar vários por área</span>
+      <kbd>Arrastar o fundo</kbd><span>Mover a tela · roda do mouse: zoom</span>
+      <kbd>⊕ do nó</kbd><span>Clique: cria subtópico · Arraste até outro nó: conecta · Arraste ao vazio: cria nó conectado</span>
+    </div>
+    <div class="btns"><button class="primary" data-close>Entendi</button></div>
+  </div>
+</div>
+
+<!-- diálogo genérico -->
+<div class="modal" id="dlg">
+  <div class="box" style="width:420px">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgMsg"></p>
+    <input class="field" id="dlgInput" list="dlgList">
+    <datalist id="dlgList"></datalist>
+    <div class="btns"><button class="ghost" id="dlgCancel">Cancelar</button><button class="primary" id="dlgOk">OK</button></div>
+  </div>
+</div>
+<datalist id="folderList"></datalist>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ================= utilidades ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmtDate = t => new Date(t).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),1800)}
+function download(name, data, type){const b=data instanceof Blob?data:new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const safeName = s => (s||'fluxograma').replace(/[\\/:*?"<>|]+/g,'').trim() || 'fluxograma';
+
+/* ================= armazenamento ================= */
+const STORE = 'fluxolab.v1';
+let store = (() => { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.docs) return Object.assign({templates:{}}, s); } catch(e){} return {docs:{}, templates:{}, last:null}; })();
+function persist(){ try { localStorage.setItem(STORE, JSON.stringify(store)); $('#statusL').textContent = 'Salvo automaticamente às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); } catch(e){ $('#statusL').textContent = '⚠ Não foi possível salvar (armazenamento cheio?). Exporte um backup.'; } }
+let pT, sT;
+function persistSoon(){ clearTimeout(pT); pT = setTimeout(persist, 250); }
+function sidebarSoon(){ clearTimeout(sT); sT = setTimeout(renderSidebar, 200); }
+function save(){ if(!doc) return; doc.updated = Date.now(); persistSoon(); sidebarSoon(); }
+
+/* ================= aparência ================= */
+const COLORS = [
+  {id:'blue',  fill:'#e8f0fe', stroke:'#2f6fed', name:'Azul'},
+  {id:'green', fill:'#e4f5ea', stroke:'#22a356', name:'Verde'},
+  {id:'yellow',fill:'#fff5d1', stroke:'#d39e00', name:'Amarelo'},
+  {id:'orange',fill:'#ffeadb', stroke:'#e8751a', name:'Laranja'},
+  {id:'red',   fill:'#fde6e6', stroke:'#d93f3f', name:'Vermelho'},
+  {id:'purple',fill:'#efe7fd', stroke:'#7c4ddb', name:'Roxo'},
+  {id:'teal',  fill:'#dff5f5', stroke:'#1a9aa0', name:'Turquesa'},
+  {id:'gray',  fill:'#f0f1f4', stroke:'#6b7385', name:'Cinza'},
+  {id:'dark',  fill:'#2b3445', stroke:'#2b3445', text:'#ffffff', name:'Escuro'},
+];
+const colorOf = id => COLORS.find(c => c.id === id) || COLORS[0];
+const FONTFAM = "system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+const LH = 18, MAXW = 200;
+const mctx = document.createElement('canvas').getContext('2d');
+
+function wrap(text, font, maxw){
+  mctx.font = font; const out = [];
+  for (const para of String(text ?? '').split('\n')) {
+    let line = '';
+    for (let w of para.split(' ')) {
+      while (mctx.measureText(w).width > maxw && w.length > 1) { // palavra enorme
+        let i = w.length; while (i > 1 && mctx.measureText(w.slice(0,i)).width > maxw) i--;
+        if (line) { out.push(line); line = ''; }
+        out.push(w.slice(0,i)); w = w.slice(i);
+      }
+      const test = line ? line + ' ' + w : w;
+      if (line && mctx.measureText(test).width > maxw) { out.push(line); line = w; } else line = test;
+    }
+    out.push(line);
+  }
+  return out.length ? out : [''];
+}
+const gcache = new Map();
+function geom(n){
+  const key = n.shape + '|' + (n.bold?1:0) + '|' + n.text;
+  let g = gcache.get(key); if (g) return g;
+  const font = (n.bold ? '600 ' : '') + '14px ' + FONTFAM;
+  const lines = wrap(n.text, font, MAXW); mctx.font = font;
+  let tw = 0; for (const l of lines) tw = Math.max(tw, mctx.measureText(l).width);
+  const th = lines.length * LH;
+  let w = Math.max(tw + 30, 90), h = Math.max(th + 20, 42);
+  if (n.shape === 'diamond') { w = Math.max(tw * 1.7 + 44, 120); h = Math.max(th * 1.9 + 34, 74); }
+  else if (n.shape === 'ellipse') { w = Math.max(tw * 1.35 + 36, 100); h = Math.max(th * 1.5 + 26, 52); }
+  else if (n.shape === 'para') { w += 30; }
+  else if (n.shape === 'round') { w += 14; }
+  else if (n.shape === 'note') { w = Math.max(w, 120); h = Math.max(h + 8, 62); }
+  g = {w: Math.round(w), h: Math.round(h), lines};
+  if (gcache.size > 3000) gcache.clear();
+  gcache.set(key, g); return g;
+}
+
+/* ================= desenho ================= */
+function shapeSvg(shape, g, c){
+  const hw = g.w/2, hh = g.h/2, a = `class="shape" fill="${c.fill}" stroke="${c.stroke}" stroke-width="2"`;
+  switch (shape) {
+    case 'round':   return `<rect ${a} x="${-hw}" y="${-hh}" width="${g.w}" height="${g.h}" rx="${hh}"/>`;
+    case 'diamond': return `<polygon ${a} points="0,${-hh} ${hw},0 0,${hh} ${-hw},0" stroke-linejoin="round"/>`;
+    case 'ellipse': return `<ellipse ${a} rx="${hw}" ry="${hh}"/>`;
+    case 'para':    return `<polygon ${a} points="${-hw+16},${-hh} ${hw},${-hh} ${hw-16},${hh} ${-hw},${hh}" stroke-linejoin="round"/>`;
+    case 'note':    return `<path ${a} d="M${-hw},${-hh} H${hw-16} L${hw},${-hh+16} V${hh} H${-hw} Z" stroke-linejoin="round"/><path d="M${hw-16},${-hh} V${-hh+16} H${hw}" fill="none" stroke="${c.stroke}" stroke-width="1.5"/>`;
+    default:        return `<rect ${a} x="${-hw}" y="${-hh}" width="${g.w}" height="${g.h}" rx="8"/>`;
+  }
+}
+function textSvg(lines, color, bold, size, lh){
+  const y0 = -(lines.length - 1) * lh / 2;
+  return `<text text-anchor="middle" dominant-baseline="central" font-size="${size}"${bold?' font-weight="600"':''} fill="${color}">` +
+    lines.map((l,i) => `<tspan x="0" y="${(y0 + i*lh).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') + '</text>';
+}
+function anchors(a, b){
+  const ga = geom(a), gb = geom(b), dx = b.x - a.x, dy = b.y - a.y;
+  const horiz = Math.abs(dx) - (ga.w + gb.w) / 2 > Math.abs(dy) - (ga.h + gb.h) / 2;
+  if (horiz) { const s = Math.sign(dx) || 1; return {h:true, s, x1:a.x + s*ga.w/2, y1:a.y, x2:b.x - s*gb.w/2, y2:b.y}; }
+  const s = Math.sign(dy) || 1; return {h:false, s, x1:a.x, y1:a.y + s*ga.h/2, x2:b.x, y2:b.y - s*gb.h/2};
+}
+function edgePath(a, b, style){
+  const p = anchors(a, b); let d, mx, my;
+  if (style === 'straight') { d = `M${p.x1},${p.y1} L${p.x2},${p.y2}`; mx = (p.x1+p.x2)/2; my = (p.y1+p.y2)/2; }
+  else if (style === 'elbow') {
+    if (p.h) { const xm = (p.x1+p.x2)/2; d = `M${p.x1},${p.y1} H${xm} V${p.y2} H${p.x2}`; mx = xm; my = (p.y1+p.y2)/2; }
+    else { const ym = (p.y1+p.y2)/2; d = `M${p.x1},${p.y1} V${ym} H${p.x2} V${p.y2}`; mx = (p.x1+p.x2)/2; my = ym; }
+  } else {
+    const k = Math.max(30, Math.abs(p.h ? p.x2-p.x1 : p.y2-p.y1) * 0.5);
+    const c1x = p.h ? p.x1 + p.s*k : p.x1, c1y = p.h ? p.y1 : p.y1 + p.s*k;
+    const c2x = p.h ? p.x2 - p.s*k : p.x2, c2y = p.h ? p.y2 : p.y2 - p.s*k;
+    d = `M${p.x1},${p.y1} C${c1x},${c1y} ${c2x},${c2y} ${p.x2},${p.y2}`;
+    mx = .125*p.x1 + .375*c1x + .375*c2x + .125*p.x2; my = .125*p.y1 + .375*c1y + .375*c2y + .125*p.y2;
+  }
+  return {d, mx, my};
+}
+const LFONT = '12px ' + FONTFAM;
+function content(d, o = {}){
+  const byId = new Map(d.nodes.map(n => [n.id, n])); const st = d.settings || {};
+  let E = '', N = '';
+  for (const e of d.edges) {
+    const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b) continue;
+    const p = edgePath(a, b, st.edgeStyle);
+    E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="14"/>` +
+         `<path class="vis" d="${p.d}" fill="none" stroke="#8a93a6" stroke-width="2"${st.arrows !== false ? ' marker-end="url(#arr)"' : ''}/>`;
+    if (e.label && !(o.editingEdge === e.id)) {
+      const ls = wrap(e.label, LFONT, 150); mctx.font = LFONT;
+      const w = Math.max(...ls.map(l => mctx.measureText(l).width)) + 14, h = ls.length * 15 + 8;
+      E += `<g transform="translate(${p.mx},${p.my})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="5" fill="#ffffff" stroke="#e2e5ea"/>${textSvg(ls, '#4a5368', false, 12, 15)}</g>`;
+    }
+    E += '</g>';
+  }
+  for (const n of d.nodes) {
+    const g = geom(n), c = colorOf(n.color), sel = o.sel && o.sel.has(n.id);
+    N += `<g class="node${sel ? ' sel' : ''}" data-node="${n.id}" transform="translate(${n.x},${n.y})">${shapeSvg(n.shape, g, c)}`;
+    if (o.editing !== n.id) N += textSvg(g.lines, c.text || '#1f2633', n.bold, 14, LH);
+    if (o.handle === n.id) {
+      const dir = childDir(n);
+      const hx = dir.h ? dir.s * (g.w/2 + 16) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + 16);
+      N += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy})"><circle r="9" fill="#2f6fed"/><path d="M-4,0H4M0,-4V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><title>Clique: novo subtópico · Arraste: conectar</title></g>`;
+    }
+    N += '</g>';
+  }
+  return E + N;
+}
+function bounds(d){
+  if (!d.nodes.length) return {x:-150, y:-100, w:300, h:200};
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const n of d.nodes) { const g = geom(n); x1 = Math.min(x1, n.x - g.w/2); y1 = Math.min(y1, n.y - g.h/2); x2 = Math.max(x2, n.x + g.w/2); y2 = Math.max(y2, n.y + g.h/2); }
+  return {x:x1, y:y1, w:x2-x1, h:y2-y1};
+}
+const DEFS = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a93a6"/></marker></defs>';
+function exportSvg(d, {pad = 40, bg = true, thumb = false} = {}){
+  const b = bounds(d), x = b.x - pad, y = b.y - pad, w = b.w + pad*2, h = b.h + pad*2;
+  const size = thumb ? 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"' : `width="${Math.ceil(w)}" height="${Math.ceil(h)}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" ${size} font-family="${FONTFAM}">${DEFS}` +
+    (bg ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff"/>` : '') + content(d) + '</svg>';
+}
+
+/* ================= layout automático ================= */
+function autoLayout(d, mode){
+  const H = mode !== 'v', GM = H ? 70 : 60, GC = H ? 18 : 30;
+  const byId = new Map(d.nodes.map(n => [n.id, n]));
+  const out = new Map();
+  d.edges.forEach(e => { if (byId.has(e.from) && byId.has(e.to)) { if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push(e.to); } });
+  const inc = new Set(d.edges.map(e => e.to));
+  const kids = new Map(), seen = new Set(), roots = [];
+  const bfs = r => { roots.push(r); seen.add(r); const q = [r];
+    while (q.length) { const id = q.shift(), ks = []; for (const t of out.get(id) || []) if (!seen.has(t)) { seen.add(t); ks.push(t); q.push(t); } kids.set(id, ks); } };
+  d.nodes.forEach(n => { if (!inc.has(n.id) && !seen.has(n.id)) bfs(n.id); });
+  d.nodes.forEach(n => { if (!seen.has(n.id)) bfs(n.id); });
+  const mainS = id => { const g = geom(byId.get(id)); return H ? g.w : g.h; };
+  const crossS = id => { const g = geom(byId.get(id)); return H ? g.h : g.w; };
+  const memo = new Map();
+  const blk = ids => ids.reduce((a, c) => a + span(c), 0) + GC * Math.max(0, ids.length - 1);
+  function span(id){ if (memo.has(id)) return memo.get(id); const s = Math.max(crossS(id), blk(kids.get(id))); memo.set(id, s); return s; }
+  const set = (id, m, c) => { const n = byId.get(id); if (H) { n.x = m; n.y = c; } else { n.x = c; n.y = m; } };
+  function placeKids(id, m, cc, list, sign){ let c = cc - blk(list) / 2;
+    for (const k of list) { const s = span(k); place(k, m + sign * (mainS(id)/2 + GM + mainS(k)/2), c + s/2, sign); c += s + GC; } }
+  function place(id, m, cc, sign){ set(id, m, cc); placeKids(id, m, cc, kids.get(id), sign); }
+  const anchor = roots.length ? {x: byId.get(roots[0]).x, y: byId.get(roots[0]).y} : null;
+  let c = 0;
+  for (const r of roots) {
+    if (mode === 'mind') {
+      const ks = kids.get(r), half = Math.ceil(ks.length / 2), R = ks.slice(0, half), L = ks.slice(half).reverse();
+      const s = Math.max(crossS(r), blk(R), blk(L)), cc = c + s/2;
+      set(r, 0, cc); placeKids(r, 0, cc, R, 1); placeKids(r, 0, cc, L, -1); c += s + 60;
+    } else { const s = span(r); place(r, 0, c + s/2, 1); c += s + 60; }
+  }
+  if (anchor) { const r = byId.get(roots[0]), dx = anchor.x - r.x, dy = anchor.y - r.y; d.nodes.forEach(n => { n.x += dx; n.y += dy; }); }
+}
+
+/* ================= modelos prontos ================= */
+function mk(nodes, edges, layout, settings = {}){
+  const ids = {};
+  const d = {
+    nodes: nodes.map(([k, text, shape = 'rect', color = 'blue']) => { const id = uid(); ids[k] = id; return {id, x:0, y:0, text, shape, color}; }),
+    edges: edges.map(([a, b, label = '']) => ({id: uid(), from: ids[a], to: ids[b], label})),
+    settings: Object.assign({edgeStyle:'curve', arrows:true, layout}, settings)
+  };
+  autoLayout(d, layout); return d;
+}
+const BUILTIN = [
+  {id:'b-blank', name:'Em branco', desc:'Comece do zero com um tópico central.',
+   build: () => mk([['a','Novo projeto','round','dark']], [], 'mind', {arrows:false})},
+  {id:'b-proj', name:'Fluxograma de projeto', desc:'Do levantamento à entrega, com pontos de decisão.',
+   build: () => mk([
+     ['i','Início','round','green'],['r','Levantamento de requisitos'],['p','Planejamento e cronograma'],
+     ['d','Plano aprovado?','diamond','yellow'],['aj','Ajustar plano','rect','orange'],['e','Execução'],
+     ['t','Testes e validação'],['q','Qualidade OK?','diamond','yellow'],['c','Correções','rect','orange'],
+     ['en','Entrega ao cliente','rect','teal'],['f','Fim','round','red']],
+     [['i','r'],['r','p'],['p','d'],['d','e','Sim'],['d','aj','Não'],['aj','p'],['e','t'],['t','q'],['q','en','Sim'],['q','c','Não'],['c','t'],['en','f']], 'v')},
+  {id:'b-mind', name:'Mapa mental do projeto', desc:'Objetivos, escopo, equipe, prazos, riscos e custos.',
+   build: () => mk([
+     ['root','Projeto','round','dark'],
+     ['o','Objetivos','rect','blue'],['o1','Meta principal','round','blue'],['o2','Indicadores de sucesso','round','blue'],
+     ['s','Escopo','rect','green'],['s1','Entregáveis','round','green'],['s2','Fora do escopo','round','green'],
+     ['eq','Equipe','rect','purple'],['eq1','Responsáveis','round','purple'],['eq2','Partes interessadas','round','purple'],
+     ['cr','Cronograma','rect','orange'],['cr1','Marcos','round','orange'],['cr2','Prazos','round','orange'],
+     ['ri','Riscos','rect','red'],['ri1','Identificação','round','red'],['ri2','Plano de resposta','round','red'],
+     ['or','Orçamento','rect','yellow'],['or1','Custos','round','yellow'],['or2','Recursos','round','yellow']],
+     [['root','o'],['root','s'],['root','eq'],['root','cr'],['root','ri'],['root','or'],
+      ['o','o1'],['o','o2'],['s','s1'],['s','s2'],['eq','eq1'],['eq','eq2'],['cr','cr1'],['cr','cr2'],['ri','ri1'],['ri','ri2'],['or','or1'],['or','or2']],
+     'mind', {arrows:false})},
+  {id:'b-phases', name:'Fases do projeto', desc:'Ciclo de vida: iniciação ao encerramento.',
+   build: () => mk([
+     ['r','Ciclo de vida do projeto','round','dark'],
+     ['a','1. Iniciação','rect','blue'],['a1','Termo de abertura','note','blue'],['a2','Identificar partes interessadas','note','blue'],
+     ['b','2. Planejamento','rect','green'],['b1','Escopo e EAP','note','green'],['b2','Cronograma e custos','note','green'],
+     ['c','3. Execução','rect','orange'],['c1','Produzir entregas','note','orange'],['c2','Gerenciar equipe','note','orange'],
+     ['d','4. Monitoramento','rect','purple'],['d1','Acompanhar indicadores','note','purple'],['d2','Controlar mudanças','note','purple'],
+     ['e','5. Encerramento','rect','red'],['e1','Aceite final','note','red'],['e2','Lições aprendidas','note','red']],
+     [['r','a'],['r','b'],['r','c'],['r','d'],['r','e'],['a','a1'],['a1','a2'],['b','b1'],['b1','b2'],['c','c1'],['c1','c2'],['d','d1'],['d1','d2'],['e','e1'],['e1','e2']], 'v', {edgeStyle:'elbow'})},
+  {id:'b-approval', name:'Processo de aprovação', desc:'Solicitação, análise, orçamento e aprovação.',
+   build: () => mk([
+     ['s','Solicitação recebida','round','green'],['a','Análise técnica'],['o','Dentro do orçamento?','diamond','yellow'],
+     ['rv','Revisar proposta','rect','orange'],['g','Aprovação do gestor','para','blue'],['ok','Aprovado?','diamond','yellow'],
+     ['ex','Executar','rect','green'],['dv','Devolver ao solicitante','rect','red'],['f','Concluído','round','gray']],
+     [['s','a'],['a','o'],['o','g','Sim'],['o','rv','Não'],['rv','a'],['g','ok'],['ok','ex','Sim'],['ok','dv','Não'],['ex','f']], 'v')},
+  {id:'b-risk', name:'Gestão de riscos', desc:'Avaliar, mitigar e monitorar riscos.',
+   build: () => mk([
+     ['i','Risco identificado','round','red'],['a','Avaliar probabilidade e impacto'],['d','Risco alto?','diamond','yellow'],
+     ['m','Plano de mitigação','rect','orange'],['ac','Registrar e aceitar','rect','gray'],['mo','Monitorar','rect','teal'],['f','Revisão periódica','round','blue']],
+     [['i','a'],['a','d'],['d','m','Sim'],['d','ac','Não'],['m','mo'],['ac','mo'],['mo','f']], 'h')},
+];
+BUILTIN.forEach(t => { Object.defineProperty(t, 'preview', {get(){ return this._p || (this._p = this.build()); }}); });
+
+/* ================= estado do editor ================= */
+let doc = null, sel = new Set(), selEdge = null, undo = [], redo = [], editing = null, drag = null, clip = null, tab = 'docs', last = {};
+const svg = $('#canvas'), vp = $('#vp'), layer = $('#layer'), overlay = $('#overlay'), stage = $('#stage'), ta = $('#editor');
+const nodeById = id => doc.nodes.find(n => n.id === id);
+const selNodes = () => doc.nodes.filter(n => sel.has(n.id));
+const defaults = s => Object.assign({edgeStyle:'curve', arrows:true, layout:'h'}, s || {});
+
+function newDoc(data, name, folder){
+  const d = {id: uid(), name: name || 'Sem título', folder: folder || '', created: Date.now(), updated: Date.now(),
+    nodes: clone(data.nodes || []), edges: clone(data.edges || []), settings: defaults(clone(data.settings || {})), view: null};
+  store.docs[d.id] = d; return d;
+}
+function openDoc(id){
+  if (editing) commitEdit();
+  const d = store.docs[id]; if (!d) return;
+  doc = d; doc.settings = defaults(doc.settings); store.last = id;
+  sel = new Set(); selEdge = null; undo = []; redo = [];
+  $('#docName').value = doc.name;
+  render();
+  if (!doc.view) fitView(); else applyView();
+  renderSidebar(); persistSoon();
+  if (innerWidth < 800) document.body.classList.add('noside');
+}
+
+/* ---------- desfazer ---------- */
+const ser = () => JSON.stringify({nodes: doc.nodes, edges: doc.edges, settings: doc.settings});
+function snapshot(){ undo.push(ser()); if (undo.length > 150) undo.shift(); redo = []; }
+function restore(s){ const o = JSON.parse(s); doc.nodes = o.nodes; doc.edges = o.edges; doc.settings = o.settings;
+  sel = new Set([...sel].filter(id => doc.nodes.some(n => n.id === id))); selEdge = null; render(); save(); }
+function doUndo(){ if (editing) commitEdit(); if (!undo.length) return; redo.push(ser()); restore(undo.pop()); }
+function doRedo(){ if (editing) commitEdit(); if (!redo.length) return; undo.push(ser()); restore(redo.pop()); }
+
+/* ---------- visualização ---------- */
+function applyView(){
+  const v = doc.view;
+  vp.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
+  stage.style.backgroundSize = `${22*v.k}px ${22*v.k}px`;
+  stage.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zoomPct').textContent = Math.round(v.k * 100) + '%';
+  if (editing) placeEditor();
+}
+let vT; function saveViewSoon(){ clearTimeout(vT); vT = setTimeout(persistSoon, 400); }
+function fitView(){
+  const b = bounds(doc), r = svg.getBoundingClientRect(), W = r.width || 900, H = r.height || 600, pad = 60;
+  let k = Math.min((W - pad*2) / b.w, (H - pad*2) / b.h, 1.2); k = Math.max(.15, k);
+  doc.view = {k, x: W/2 - (b.x + b.w/2) * k, y: H/2 - (b.y + b.h/2) * k};
+  applyView(); saveViewSoon();
+}
+function zoomAt(f, sx, sy){
+  const v = doc.view, k2 = Math.min(3, Math.max(.15, v.k * f));
+  v.x = sx - (sx - v.x) * (k2 / v.k); v.y = sy - (sy - v.y) * (k2 / v.k); v.k = k2; applyView(); saveViewSoon();
+}
+function zoomCenter(f){ const r = svg.getBoundingClientRect(); zoomAt(f, r.width/2, r.height/2); }
+function ensureVisible(n){
+  const v = doc.view, r = svg.getBoundingClientRect(), sx = n.x*v.k + v.x, sy = n.y*v.k + v.y, m = 90;
+  let moved = false;
+  if (sx < m) { v.x += m - sx; moved = true; } else if (sx > r.width - m) { v.x -= sx - (r.width - m); moved = true; }
+  if (sy < m) { v.y += m - sy; moved = true; } else if (sy > r.height - m) { v.y -= sy - (r.height - m); moved = true; }
+  if (moved) { applyView(); saveViewSoon(); }
+}
+function toWorld(e){ const r = svg.getBoundingClientRect(), v = doc.view; return {x: (e.clientX - r.left - v.x) / v.k, y: (e.clientY - r.top - v.y) / v.k}; }
+
+/* ---------- render ---------- */
+function render(){
+  if (!doc) return;
+  const one = sel.size === 1 && !editing ? [...sel][0] : null;
+  layer.innerHTML = content(doc, {sel, selEdge, handle: one,
+    editing: editing && editing.kind === 'node' ? editing.id : null,
+    editingEdge: editing && editing.kind === 'edge' ? editing.id : null});
+  $('#emptyHint').style.display = doc.nodes.length ? 'none' : 'flex';
+  updateToolbar();
+}
+function updateToolbar(){
+  const ns = selNodes();
+  $('#fmtNode').classList.toggle('disabled', !ns.length);
+  $('#fmtNode').style.display = selEdge ? 'none' : '';
+  $('#fmtEdge').style.display = selEdge ? '' : 'none';
+  const all = (k, v) => ns.length && ns.every(n => (n[k] || false) === v);
+  $$('[data-shape]').forEach(b => b.classList.toggle('on', all('shape', b.dataset.shape)));
+  $$('#swatches .sw').forEach(b => b.classList.toggle('on', all('color', b.dataset.color)));
+  $('#btnBold').classList.toggle('on', all('bold', true));
+  $('#btnUndo').disabled = !undo.length; $('#btnRedo').disabled = !redo.length;
+  $('#btnAddChild').disabled = sel.size !== 1; $('#btnAddSib').disabled = sel.size !== 1;
+  $$('[data-edge-style]').forEach(b => b.classList.toggle('on', doc.settings.edgeStyle === b.dataset.edgeStyle));
+  $('#btnArrows').textContent = (doc.settings.arrows !== false ? '☑' : '☐') + ' Mostrar setas';
+  $$('[data-layout]').forEach(b => b.classList.toggle('on', doc.settings.layout === b.dataset.layout));
+}
+
+/* ================= operações ================= */
+function childDir(n){
+  const inE = doc.edges.find(e => e.to === n.id), p = inE && nodeById(inE.from);
+  if (p) { const a = anchors(p, n); return {h: a.h, s: a.s}; }
+  const outE = doc.edges.find(e => e.from === n.id), c = outE && nodeById(outE.to);
+  if (c) { const a = anchors(n, c); return {h: a.h, s: a.s}; }
+  return doc.settings.layout === 'v' ? {h:false, s:1} : {h:true, s:1};
+}
+function overlaps(n){
+  const g = geom(n);
+  return doc.nodes.some(m => { if (m.id === n.id) return false; const gm = geom(m);
+    return Math.abs(m.x - n.x) < (g.w + gm.w)/2 + 12 && Math.abs(m.y - n.y) < (g.h + gm.h)/2 + 12; });
+}
+function avoid(n, h){ for (let i = 0; i < 300 && overlaps(n); i++) { if (h) n.y += 16; else n.x += 16; } }
+function createAndEdit(n, fromId){
+  snapshot(); doc.nodes.push(n);
+  if (fromId) doc.edges.push({id: uid(), from: fromId, to: n.id, label: ''});
+  sel = new Set([n.id]); selEdge = null; render(); save(); ensureVisible(n); startEdit(n.id, {isNew: true});
+}
+function childStyle(p, idx){
+  return {shape: ['rect','ellipse','note','para'].includes(p.shape) ? p.shape : 'rect',
+          color: p.color === 'dark' ? COLORS[idx % 7].id : p.color};
+}
+function addChild(pid){
+  const p = nodeById(pid); if (!p) return;
+  const dir = childDir(p), kids = doc.edges.filter(e => e.from === pid).map(e => nodeById(e.to)).filter(Boolean);
+  const n = Object.assign({id: uid(), text: 'Novo tópico', x: 0, y: 0}, childStyle(p, kids.length));
+  const gp = geom(p), gn = geom(n);
+  if (dir.h) { n.x = p.x + dir.s * (gp.w/2 + 70 + gn.w/2); n.y = kids.length ? Math.max(...kids.map(k => k.y + geom(k).h/2)) + 18 + gn.h/2 : p.y; }
+  else { n.y = p.y + dir.s * (gp.h/2 + 60 + gn.h/2); n.x = kids.length ? Math.max(...kids.map(k => k.x + geom(k).w/2)) + 30 + gn.w/2 : p.x; }
+  avoid(n, dir.h); createAndEdit(n, pid);
+}
+function addSibling(id){
+  const s = nodeById(id); if (!s) return;
+  const inE = doc.edges.find(e => e.to === id), p = inE && nodeById(inE.from);
+  const dir = p ? childDir(p) : {h: doc.settings.layout !== 'v', s: 1};
+  const n = {id: uid(), text: 'Novo tópico', x: s.x, y: s.y, shape: s.shape === 'round' || s.shape === 'diamond' ? 'rect' : s.shape, color: s.color};
+  const gs = geom(s), gn = geom(n);
+  if (dir.h) n.y = s.y + gs.h/2 + 18 + gn.h/2; else n.x = s.x + gs.w/2 + 30 + gn.w/2;
+  avoid(n, dir.h); createAndEdit(n, p ? p.id : null);
+}
+function addFree(pt){
+  let x, y;
+  if (pt) { x = pt.x; y = pt.y; }
+  else { const r = svg.getBoundingClientRect(), v = doc.view; x = (r.width/2 - v.x) / v.k; y = (r.height/2 - v.y) / v.k; }
+  const n = {id: uid(), text: doc.nodes.length ? 'Novo tópico' : 'Tópico central', x, y, shape: doc.nodes.length ? 'rect' : 'round', color: doc.nodes.length ? 'blue' : 'dark'};
+  if (!pt) avoid(n, true);
+  createAndEdit(n, null);
+}
+function addEdge(from, to){
+  if (from === to || doc.edges.some(e => e.from === from && e.to === to)) return;
+  snapshot(); doc.edges.push({id: uid(), from, to, label: ''}); render(); save();
+}
+function delSel(){
+  if (selEdge) { snapshot(); doc.edges = doc.edges.filter(e => e.id !== selEdge); selEdge = null; }
+  else if (sel.size) {
+    let next = null;
+    if (sel.size === 1) { const inE = doc.edges.find(e => e.to === [...sel][0]); if (inE) next = inE.from; }
+    snapshot();
+    doc.nodes = doc.nodes.filter(n => !sel.has(n.id));
+    doc.edges = doc.edges.filter(e => !sel.has(e.from) && !sel.has(e.to));
+    sel = new Set(next && nodeById(next) ? [next] : []);
+  } else return;
+  render(); save();
+}
+function setProp(k, val){ const ns = selNodes(); if (!ns.length) return; snapshot(); ns.forEach(n => n[k] = val); render(); save(); }
+function copySel(){
+  const ns = selNodes(); if (!ns.length) return false;
+  clip = {nodes: clone(ns), edges: clone(doc.edges.filter(e => sel.has(e.from) && sel.has(e.to))), off: 0}; return true;
+}
+function paste(){
+  if (!clip) return; clip.off += 30; snapshot();
+  const map = {};
+  const ns = clip.nodes.map(n => { const id = uid(); map[n.id] = id; return Object.assign(clone(n), {id, x: n.x + clip.off, y: n.y + clip.off}); });
+  const es = clip.edges.map(e => Object.assign(clone(e), {id: uid(), from: map[e.from], to: map[e.to]}));
+  doc.nodes.push(...ns); doc.edges.push(...es); sel = new Set(ns.map(n => n.id)); selEdge = null; render(); save();
+}
+function navigate(dx, dy){
+  const n = sel.size ? nodeById([...sel][0]) : null;
+  if (!n) { if (doc.nodes.length) { sel = new Set([doc.nodes[0].id]); render(); } return; }
+  let best = null, bs = Infinity;
+  for (const m of doc.nodes) { if (m === n) continue; const ex = m.x - n.x, ey = m.y - n.y, along = ex*dx + ey*dy;
+    if (along <= 5) continue; const s = along + Math.abs(ex*dy - ey*dx) * 2.5; if (s < bs) { bs = s; best = m; } }
+  if (best) { sel = new Set([best.id]); selEdge = null; render(); ensureVisible(best); }
+}
+function organize(mode){
+  if (!doc.nodes.length) return; snapshot(); doc.settings.layout = mode;
+  if (mode === 'mind') doc.settings.edgeStyle = doc.settings.edgeStyle || 'curve';
+  autoLayout(doc, mode); render(); save(); fitView();
+}
+
+/* ================= edição de texto ================= */
+function startEdit(id, {replace = false, isNew = false} = {}){
+  const n = nodeById(id); if (!n) return;
+  editing = {kind: 'node', id, isNew};
+  ta.value = replace ? '' : n.text; render();
+  ta.style.display = 'block'; placeEditor(); ta.focus(); if (!replace) ta.select();
+}
+function startEdgeEdit(id, {replace = false} = {}){
+  const e = doc.edges.find(x => x.id === id); if (!e) return;
+  editing = {kind: 'edge', id}; ta.value = replace ? '' : e.label || ''; render();
+  ta.style.display = 'block'; placeEditor(); ta.focus(); if (!replace) ta.select();
+}
+function placeEditor(){
+  if (!editing) return;
+  const v = doc.view, k = v.k; let cx, cy, w, h, lines, lh, fs;
+  if (editing.kind === 'node') {
+    const n = nodeById(editing.id); if (!n) return;
+    const g = geom(Object.assign({}, n, {text: ta.value || 'M'}));
+    cx = n.x; cy = n.y; w = Math.max(g.w, 130); h = g.h; lines = g.lines.length; lh = LH; fs = 14;
+  } else {
+    const e = doc.edges.find(x => x.id === editing.id); if (!e) return;
+    const p = edgePath(nodeById(e.from), nodeById(e.to), doc.settings.edgeStyle);
+    const ls = wrap(ta.value || 'M', LFONT, 150); cx = p.mx; cy = p.my; w = 170; h = ls.length * 15 + 14; lines = ls.length; lh = 15; fs = 12;
+  }
+  Object.assign(ta.style, {left: (cx*k + v.x - w*k/2) + 'px', top: (cy*k + v.y - h*k/2) + 'px', width: w*k + 'px', height: h*k + 'px',
+    fontSize: fs*k + 'px', lineHeight: lh*k + 'px', paddingTop: Math.max(0, (h*k - lines*lh*k)/2 - 2) + 'px',
+    fontWeight: editing.kind === 'node' && nodeById(editing.id).bold ? '600' : '400'});
+}
+function commitEdit(){
+  if (!editing) return;
+  const ed = editing, val = ta.value.replace(/\s+$/, '');
+  editing = null; ta.style.display = 'none';
+  if (ed.kind === 'node') { const n = nodeById(ed.id); if (n && val !== n.text) { if (!ed.isNew) snapshot(); n.text = val; save(); } }
+  else { const e = doc.edges.find(x => x.id === ed.id); if (e && val !== (e.label || '')) { snapshot(); e.label = val; save(); } }
+  render(); return ed;
+}
+function cancelEdit(){ editing = null; ta.style.display = 'none'; render(); }
+ta.addEventListener('input', placeEditor);
+ta.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(); }
+  else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
+  else if (e.key === 'Tab') { e.preventDefault(); const ed = commitEdit(); if (ed && ed.kind === 'node') addChild(ed.id); }
+});
+ta.addEventListener('blur', () => { if (editing) commitEdit(); });
+
+/* ================= mouse / toque no canvas ================= */
+document.addEventListener('pointerdown', e => { if (editing && e.target !== ta) commitEdit(); }, true);
+function isDouble(key, e){
+  const now = Date.now(), dbl = last.key === key && now - last.t < 380 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 8;
+  last = dbl ? {} : {key, t: now, x: e.clientX, y: e.clientY}; return dbl;
+}
+svg.addEventListener('pointerdown', e => {
+  if (!doc) return;
+  const p = toWorld(e), t = e.target;
+  try { svg.setPointerCapture(e.pointerId); } catch(_){}
+  if (e.button === 1 || e.button === 2) { drag = {type:'pan', sx:e.clientX, sy:e.clientY, vx:doc.view.x, vy:doc.view.y, moved:true}; svg.classList.add('panning'); return; }
+  const h = t.closest('[data-handle]'), nEl = t.closest('[data-node]'), eEl = t.closest('[data-edge]');
+  if (h) { drag = {type:'connect', from:h.dataset.handle, sx:e.clientX, sy:e.clientY}; return; }
+  if (nEl) {
+    const id = nEl.dataset.node;
+    if (isDouble('n' + id, e)) { drag = null; sel = new Set([id]); startEdit(id); return; }
+    const multi = e.shiftKey || e.ctrlKey || e.metaKey, was = sel.has(id);
+    if (multi) { was ? sel.delete(id) : sel.add(id); } else if (!was) sel = new Set([id]);
+    selEdge = null; render();
+    drag = {type:'move', sx:e.clientX, sy:e.clientY, id, was, multi, moved:false, start: new Map(selNodes().map(n => [n.id, {x:n.x, y:n.y}]))};
+    return;
+  }
+  if (eEl) {
+    const id = eEl.dataset.edge;
+    if (isDouble('e' + id, e)) { selEdge = id; sel.clear(); startEdgeEdit(id); return; }
+    selEdge = id; sel.clear(); render(); drag = null; return;
+  }
+  if (isDouble('bg', e)) { drag = null; addFree(p); return; }
+  if (e.shiftKey) drag = {type:'box', p0:p, base: new Set(sel)};
+  else { drag = {type:'pan', sx:e.clientX, sy:e.clientY, vx:doc.view.x, vy:doc.view.y, moved:false}; svg.classList.add('panning'); }
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const k = doc.view.k;
+  if (drag.type === 'move') {
+    const dx = (e.clientX - drag.sx) / k, dy = (e.clientY - drag.sy) / k;
+    if (!drag.moved) { if (Math.hypot(dx*k, dy*k) < 3) return; drag.moved = true; snapshot(); }
+    for (const [id, s] of drag.start) { const n = nodeById(id); if (n) { n.x = Math.round(s.x + dx); n.y = Math.round(s.y + dy); } }
+    render();
+  } else if (drag.type === 'pan') {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 3) drag.moved = true;
+    doc.view.x = drag.vx + e.clientX - drag.sx; doc.view.y = drag.vy + e.clientY - drag.sy; applyView();
+  } else if (drag.type === 'box') {
+    const p = toWorld(e), x = Math.min(p.x, drag.p0.x), y = Math.min(p.y, drag.p0.y), w = Math.abs(p.x - drag.p0.x), h = Math.abs(p.y - drag.p0.y);
+    overlay.innerHTML = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(47,111,237,.08)" stroke="#2f6fed" stroke-dasharray="5 4" stroke-width="${1/k}"/>`;
+    sel = new Set(drag.base);
+    doc.nodes.forEach(n => { const g = geom(n); if (n.x + g.w/2 > x && n.x - g.w/2 < x + w && n.y + g.h/2 > y && n.y - g.h/2 < y + h) sel.add(n.id); });
+    render();
+  } else if (drag.type === 'connect') {
+    const p = toWorld(e), a = nodeById(drag.from), el = document.elementFromPoint(e.clientX, e.clientY);
+    const tEl = el && el.closest && el.closest('[data-node]'), tgt = tEl && tEl.dataset.node !== drag.from ? nodeById(tEl.dataset.node) : null;
+    const end = tgt ? {x: tgt.x, y: tgt.y} : p;
+    let ring = '';
+    if (tgt) { const g = geom(tgt); ring = `<rect x="${tgt.x - g.w/2 - 6}" y="${tgt.y - g.h/2 - 6}" width="${g.w + 12}" height="${g.h + 12}" rx="10" fill="none" stroke="#2f6fed" stroke-width="2" stroke-dasharray="6 4"/>`; }
+    overlay.innerHTML = ring + `<path d="M${a.x},${a.y} L${end.x},${end.y}" stroke="#2f6fed" stroke-width="2" stroke-dasharray="6 4" fill="none"/><circle cx="${end.x}" cy="${end.y}" r="4" fill="#2f6fed"/>`;
+  }
+});
+function endDrag(e){
+  if (!drag) return;
+  const d = drag; drag = null; svg.classList.remove('panning'); overlay.innerHTML = '';
+  if (d.type === 'move') {
+    if (d.moved) save();
+    else if (d.was && !d.multi && sel.size > 1) { sel = new Set([d.id]); render(); }
+  } else if (d.type === 'pan') {
+    if (!d.moved) { sel.clear(); selEdge = null; render(); } else saveViewSoon();
+  } else if (d.type === 'connect' && e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY), tEl = el && el.closest && el.closest('[data-node]');
+    if (tEl && tEl.dataset.node !== d.from) { addEdge(d.from, tEl.dataset.node); sel = new Set([tEl.dataset.node]); render(); }
+    else if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) addChild(d.from);
+    else { const p = toWorld(e), src = nodeById(d.from), st = childStyle(src, doc.edges.filter(x => x.from === src.id).length);
+      createAndEdit(Object.assign({id: uid(), text: 'Novo tópico', x: Math.round(p.x), y: Math.round(p.y)}, st), d.from); }
+  }
+}
+svg.addEventListener('pointerup', endDrag);
+svg.addEventListener('pointercancel', () => endDrag(null));
+svg.addEventListener('contextmenu', e => e.preventDefault());
+svg.addEventListener('wheel', e => {
+  e.preventDefault(); if (!doc) return;
+  const r = svg.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) >= 40 || e.deltaMode) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), e.clientX - r.left, e.clientY - r.top);
+  else { doc.view.x -= e.deltaX; doc.view.y -= e.deltaY; applyView(); saveViewSoon(); } // trackpad: rolar
+}, {passive:false});
+
+/* ================= teclado ================= */
+document.addEventListener('keydown', e => {
+  if ($$('.modal.open').length || !doc) return;
+  if (e.target.matches('input,textarea,select')) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key, K = k.toLowerCase();
+  if (mod) {
+    if (K === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
+    else if (K === 'y') { e.preventDefault(); doRedo(); }
+    else if (K === 'c') { if (copySel()) toast('Copiado'); }
+    else if (K === 'x') { if (copySel()) delSel(); }
+    else if (K === 'v') { paste(); }
+    else if (K === 'd') { e.preventDefault(); if (copySel()) paste(); }
+    else if (K === 'a') { e.preventDefault(); sel = new Set(doc.nodes.map(n => n.id)); selEdge = null; render(); }
+    else if (K === 'b') { e.preventDefault(); const ns = selNodes(); if (ns.length) setProp('bold', !ns.every(n => n.bold)); }
+    else if (K === 's') { e.preventDefault(); persist(); toast('Salvo neste navegador ✓'); }
+    else if (k === '=' || k === '+') { e.preventDefault(); zoomCenter(1.2); }
+    else if (k === '-') { e.preventDefault(); zoomCenter(1/1.2); }
+    else if (k === '0') { e.preventDefault(); fitView(); }
+    else if (k.startsWith('Arrow') && sel.size) {
+      e.preventDefault(); const s = e.shiftKey ? 50 : 10, dx = k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, dy = k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0;
+      snapshot(); selNodes().forEach(n => { n.x += dx; n.y += dy; }); render(); save();
+    }
+    return;
+  }
+  if (k === 'Tab') { e.preventDefault(); if (sel.size === 1) addChild([...sel][0]); else if (!doc.nodes.length) addFree(); }
+  else if (k === 'Enter') { e.preventDefault(); if (sel.size === 1) addSibling([...sel][0]); else if (selEdge) startEdgeEdit(selEdge); }
+  else if (k === 'F2') { e.preventDefault(); if (sel.size === 1) startEdit([...sel][0]); else if (selEdge) startEdgeEdit(selEdge); }
+  else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); delSel(); }
+  else if (k === 'Escape') { sel.clear(); selEdge = null; render(); }
+  else if (k.startsWith('Arrow')) { e.preventDefault(); navigate(k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0); }
+  else if (k.length === 1 && !e.altKey) {
+    if (sel.size === 1) startEdit([...sel][0], {replace: true});
+    else if (selEdge) startEdgeEdit(selEdge, {replace: true});
+  }
+});
+
+/* ================= barra de ferramentas ================= */
+document.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+$('#swatches').innerHTML = COLORS.map(c => `<button class="sw" data-color="${c.id}" title="${c.name}" style="background:${c.fill};border-color:${c.stroke}"></button>`).join('');
+$$('[data-shape]').forEach(b => b.onclick = () => setProp('shape', b.dataset.shape));
+$$('#swatches .sw').forEach(b => b.onclick = () => setProp('color', b.dataset.color));
+$('#btnBold').onclick = () => { const ns = selNodes(); if (ns.length) setProp('bold', !ns.every(n => n.bold)); };
+$('#btnDel').onclick = delSel; $('#btnEdgeDel').onclick = delSel;
+$('#btnUndo').onclick = doUndo; $('#btnRedo').onclick = doRedo;
+$('#btnAddChild').onclick = () => sel.size === 1 && addChild([...sel][0]);
+$('#btnAddSib').onclick = () => sel.size === 1 && addSibling([...sel][0]);
+$('#btnAddFree').onclick = () => addFree();
+$('#btnEdgeLabel').onclick = () => selEdge && startEdgeEdit(selEdge);
+$('#btnEdgeFlip').onclick = () => { const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); [ed.from, ed.to] = [ed.to, ed.from]; render(); save(); };
+$$('[data-edge-style]').forEach(b => b.onclick = () => { snapshot(); doc.settings.edgeStyle = b.dataset.edgeStyle; render(); save(); });
+$('#btnArrows').onclick = () => { snapshot(); doc.settings.arrows = doc.settings.arrows === false; render(); save(); };
+$$('[data-layout]').forEach(b => b.onclick = () => organize(b.dataset.layout));
+$('#zIn').onclick = () => zoomCenter(1.2); $('#zOut').onclick = () => zoomCenter(1/1.2); $('#zFit').onclick = fitView;
+$('#zoomPct').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1 / doc.view.k, r.width/2, r.height/2); };
+$('#btnSide').onclick = () => document.body.classList.toggle('noside');
+$('#btnHelp').onclick = () => $('#helpModal').classList.add('open');
+const nameIn = $('#docName');
+nameIn.addEventListener('input', () => { if (!doc) return; doc.name = nameIn.value.trim() || 'Sem título'; save(); });
+nameIn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') nameIn.blur(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-menu]');
+  $$('.menu.open').forEach(m => { if (!b || m.id !== b.dataset.menu) m.classList.remove('open'); });
+  if (b) $('#' + b.dataset.menu).classList.toggle('open');
+  else if (e.target.closest('.menu button')) $$('.menu.open').forEach(m => m.classList.remove('open'));
+});
+
+/* ---------- exportar ---------- */
+$('#exSVG').onclick = () => download(safeName(doc.name) + '.svg', exportSvg(doc), 'image/svg+xml');
+$('#exJSON').onclick = () => download(safeName(doc.name) + '.json', JSON.stringify({app:'fluxolab', type:'doc', doc:{name:doc.name, folder:doc.folder, nodes:doc.nodes, edges:doc.edges, settings:doc.settings}}, null, 2), 'application/json');
+$('#exPNG').onclick = () => {
+  const s = exportSvg(doc), img = new Image();
+  img.onload = () => {
+    const sc = 2, c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
+    const x = c.getContext('2d'); x.scale(sc, sc); x.drawImage(img, 0, 0);
+    c.toBlob(b => download(safeName(doc.name) + '.png', b), 'image/png');
+  };
+  img.onerror = () => toast('Não foi possível gerar a imagem');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+};
+let fileMode = 'doc';
+$('#imJSON').onclick = () => { fileMode = 'doc'; $('#fileIn').click(); };
+$('#btnRestore').onclick = () => { fileMode = 'backup'; $('#fileIn').click(); };
+$('#btnBackup').onclick = () => {
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  download(`fluxolab_backup_${stamp}.json`, JSON.stringify({app:'fluxolab', type:'backup', docs:store.docs, templates:store.templates}), 'application/json');
+};
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch (_) { toast('Arquivo inválido'); return; }
+  if (data.docs) { // backup completo
+    const nd = Object.keys(data.docs).length, nt = Object.keys(data.templates || {}).length;
+    if (!await dialog({title:'Restaurar backup', msg:`Importar ${nd} fluxograma(s) e ${nt} modelo(s)? Itens com o mesmo ID serão substituídos; os demais são mantidos.`, ok:'Importar'})) return;
+    Object.assign(store.docs, data.docs); Object.assign(store.templates, data.templates || {});
+    persist(); renderSidebar(); toast('Backup importado ✓');
+    if (!doc || !store.docs[doc.id]) openDoc(Object.keys(store.docs)[0]);
+    return;
+  }
+  const src = data.doc || data;
+  if (!Array.isArray(src.nodes)) { toast('Este arquivo não é um fluxograma do FluxoLab'); return; }
+  const d = newDoc(src, src.name || f.name.replace(/\.json$/i, ''), src.folder); openDoc(d.id); toast('Fluxograma importado ✓');
+};
+
+/* ---------- salvar como modelo ---------- */
+$('#btnSaveTpl').onclick = async () => {
+  const name = await dialog({title:'Salvar como modelo', msg:'O modelo fica arquivado na aba “Modelos” para criar novos fluxogramas a partir dele.', input: doc.name, ok:'Salvar modelo'});
+  if (name == null) return;
+  const nm = name.trim() || doc.name;
+  let t = Object.values(store.templates).find(x => x.name.toLowerCase() === nm.toLowerCase());
+  if (t && !await dialog({title:'Substituir modelo?', msg:`Já existe um modelo chamado “${nm}”. Deseja substituí-lo?`, ok:'Substituir', danger:true})) return;
+  if (!t) t = {id: uid(), created: Date.now()};
+  Object.assign(t, {name: nm, desc: 'Modelo salvo por você', updated: Date.now(), nodes: clone(doc.nodes), edges: clone(doc.edges), settings: clone(doc.settings)});
+  store.templates[t.id] = t; persist(); tab = 'tpls'; setTab(); toast('Modelo arquivado ✓');
+};
+
+/* ================= diálogo ================= */
+function dialog(o){
+  return new Promise(res => {
+    const d = $('#dlg'), inp = $('#dlgInput'), ok = $('#dlgOk'), cancel = $('#dlgCancel');
+    $('#dlgTitle').textContent = o.title || ''; $('#dlgMsg').textContent = o.msg || '';
+    $('#dlgMsg').style.display = o.msg ? '' : 'none';
+    inp.style.display = o.input != null ? 'block' : 'none'; inp.value = o.input ?? '';
+    $('#dlgList').innerHTML = (o.list || []).map(x => `<option value="${esc(x)}">`).join('');
+    ok.textContent = o.ok || 'OK'; ok.className = o.danger ? 'danger' : 'primary';
+    d.classList.add('open');
+    setTimeout(() => o.input != null ? (inp.focus(), inp.select()) : ok.focus(), 30);
+    const done = v => { d.classList.remove('open'); ok.onclick = cancel.onclick = d.onkeydown = d.onclick = null; res(v); };
+    ok.onclick = () => done(o.input != null ? inp.value : true);
+    cancel.onclick = () => done(null);
+    d.onclick = e => { if (e.target === d) done(null); };
+    d.onkeydown = e => { if (e.key === 'Escape') done(null); else if (e.key === 'Enter') { e.preventDefault(); ok.onclick(); } };
+  });
+}
+$$('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
+$$('#newModal,#helpModal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('#newModal.open,#helpModal.open').forEach(m => m.classList.remove('open')); });
+
+/* ================= barra lateral ================= */
+const folders = () => [...new Set(Object.values(store.docs).map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+function allTemplates(){ return [...BUILTIN.map(t => ({id: t.id, name: t.name, desc: t.desc, builtin: true, data: () => t.build(), preview: () => t.preview})),
+  ...Object.values(store.templates).sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(t => ({id: t.id, name: t.name, desc: t.desc || 'Modelo salvo por você', builtin: false, data: () => clone(t), preview: () => t}))]; }
+function setTab(){ $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); renderSidebar(); }
+$$('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; setTab(); });
+$('#search').addEventListener('input', renderSidebar);
+function renderSidebar(){
+  const q = $('#search').value.trim().toLowerCase(), L = $('#list');
+  $('#folderList').innerHTML = folders().map(f => `<option value="${esc(f)}">`).join('');
+  if (tab === 'docs') {
+    const docs = Object.values(store.docs).filter(d => !q || d.name.toLowerCase().includes(q) || (d.folder || '').toLowerCase().includes(q) || d.nodes.some(n => (n.text || '').toLowerCase().includes(q)))
+      .sort((a, b) => b.updated - a.updated);
+    if (!docs.length) { L.innerHTML = `<div class="empty">${q ? 'Nada encontrado.' : 'Nenhum fluxograma ainda.<br>Clique em “+ Novo fluxograma”.'}</div>`; return; }
+    const groups = new Map(); docs.forEach(d => { const f = d.folder || ''; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(d); });
+    const keys = [...groups.keys()].sort((a, b) => a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'pt-BR'));
+    const showHeads = keys.length > 1 || keys[0] !== '';
+    L.innerHTML = keys.map(f => (showHeads ? `<div class="folder">📁 ${esc(f || 'Sem pasta')}</div>` : '') + groups.get(f).map(d =>
+      `<div class="item${doc && d.id === doc.id ? ' active' : ''}" data-open="${d.id}">
+        <div class="iname">${esc(d.name)}</div>
+        <div class="imeta">${fmtDate(d.updated)} · ${d.nodes.length} ${d.nodes.length === 1 ? 'item' : 'itens'}</div>
+        <div class="iact"><button data-act="rename" title="Renomear">✎</button><button data-act="folder" title="Mover para pasta">📁</button><button data-act="dup" title="Duplicar">⧉</button><button data-act="del" title="Excluir">🗑</button></div>
+      </div>`).join('')).join('');
+  } else {
+    const ts = allTemplates().filter(t => !q || t.name.toLowerCase().includes(q) || (t.desc || '').toLowerCase().includes(q));
+    const mine = ts.filter(t => !t.builtin), bi = ts.filter(t => t.builtin);
+    const item = t => `<div class="item tplitem" data-use="${t.id}" title="Criar fluxograma a partir deste modelo">
+        <div class="thumb">${exportSvg(t.preview(), {pad: 20, bg: false, thumb: true})}</div>
+        <div class="iname">${esc(t.name)}</div><div class="idesc">${esc(t.desc)}</div>
+        ${t.builtin ? '' : '<div class="iact"><button data-act="trename" title="Renomear">✎</button><button data-act="tdel" title="Excluir modelo">🗑</button></div>'}
+      </div>`;
+    L.innerHTML = `<div class="folder">Meus modelos</div>` + (mine.length ? mine.map(item).join('') : `<div class="empty">Abra um fluxograma e clique em<br>“☆ Salvar como modelo” para arquivá-lo aqui.</div>`) +
+      `<div class="folder">Modelos prontos</div>` + bi.map(item).join('');
+  }
+}
+$('#list').addEventListener('click', async e => {
+  const act = e.target.closest('[data-act]'), it = e.target.closest('.item'); if (!it) return;
+  if (it.dataset.open) {
+    const d = store.docs[it.dataset.open];
+    if (!act) return openDoc(d.id);
+    const a = act.dataset.act;
+    if (a === 'rename') { const v = await dialog({title:'Renomear fluxograma', input: d.name, ok:'Renomear'}); if (v != null && v.trim()) { d.name = v.trim(); if (doc === d) nameIn.value = d.name; d.updated = Date.now(); persist(); renderSidebar(); } }
+    else if (a === 'folder') { const v = await dialog({title:'Mover para pasta', msg:'Digite o nome da pasta (existente ou nova). Deixe vazio para tirar da pasta.', input: d.folder || '', list: folders(), ok:'Mover'}); if (v != null) { d.folder = v.trim(); persist(); renderSidebar(); } }
+    else if (a === 'dup') { const n = newDoc(d, d.name + ' (cópia)', d.folder); persist(); openDoc(n.id); toast('Duplicado ✓'); }
+    else if (a === 'del') {
+      if (!await dialog({title:'Excluir fluxograma', msg:`Excluir “${d.name}”? Esta ação não pode ser desfeita (exporte um backup antes se quiser guardar).`, ok:'Excluir', danger:true})) return;
+      delete store.docs[d.id]; persist();
+      if (doc && doc.id === d.id) { const rest = Object.values(store.docs).sort((a, b) => b.updated - a.updated); if (rest.length) openDoc(rest[0].id); else { const n = newDoc(BUILTIN[0].build(), 'Sem título'); openDoc(n.id); } }
+      renderSidebar();
+    }
+  } else if (it.dataset.use) {
+    const t = allTemplates().find(x => x.id === it.dataset.use); if (!t) return;
+    if (act && act.dataset.act === 'tdel') { if (await dialog({title:'Excluir modelo', msg:`Excluir o modelo “${t.name}”? Os fluxogramas criados a partir dele não são afetados.`, ok:'Excluir', danger:true})) { delete store.templates[t.id]; persist(); renderSidebar(); } return; }
+    if (act && act.dataset.act === 'trename') { const v = await dialog({title:'Renomear modelo', input: t.name, ok:'Renomear'}); if (v != null && v.trim()) { store.templates[t.id].name = v.trim(); persist(); renderSidebar(); } return; }
+    openNewModal(t.id);
+  }
+});
+
+/* ---------- novo fluxograma ---------- */
+function openNewModal(preselect){
+  $('#newName').value = ''; $('#newFolder').value = '';
+  $('#tplGrid').innerHTML = allTemplates().map(t => `<button class="card${t.id === preselect ? ' on' : ''}" data-tpl="${t.id}">
+     <div class="thumb">${exportSvg(t.preview(), {pad: 20, bg: false, thumb: true})}</div><b>${esc(t.name)}</b><span>${t.builtin ? esc(t.desc) : '★ ' + esc(t.desc)}</span></button>`).join('');
+  $('#newModal').classList.add('open');
+  if (preselect) { const c = $(`[data-tpl="${preselect}"]`); c.style.borderColor = 'var(--accent)'; c.style.boxShadow = '0 0 0 3px var(--accent-soft)'; c.scrollIntoView({block:'nearest'}); }
+  setTimeout(() => $('#newName').focus(), 30);
+}
+$('#btnNew').onclick = () => openNewModal();
+$('#tplGrid').addEventListener('click', e => {
+  const c = e.target.closest('[data-tpl]'); if (!c) return;
+  const t = allTemplates().find(x => x.id === c.dataset.tpl);
+  const d = newDoc(t.data(), $('#newName').value.trim() || (t.id === 'b-blank' ? 'Sem título' : t.name), $('#newFolder').value.trim());
+  $('#newModal').classList.remove('open'); tab = 'docs'; setTab(); openDoc(d.id); fitView();
+});
+$('#newName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#tplGrid .card').click(); } });
+
+/* ================= início ================= */
+window.addEventListener('resize', () => doc && applyView());
+window.addEventListener('beforeunload', () => { if (editing) commitEdit(); persist(); });
+(function init(){
+  let id = store.last && store.docs[store.last] ? store.last : Object.values(store.docs).sort((a, b) => b.updated - a.updated)[0]?.id;
+  if (!id) { const d = newDoc(BUILTIN[1].build(), 'Exemplo — Fluxograma de projeto'); id = d.id; }
+  openDoc(id);
+})();
+</script>
+</body>
+</html>

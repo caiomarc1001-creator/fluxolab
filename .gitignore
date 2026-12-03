@@ -1,0 +1,3 @@
+# backups exportados pelo app podem ter dados pessoais
+*backup*.json
+.claude/
