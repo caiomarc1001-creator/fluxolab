@@ -119,10 +119,37 @@ body.noside #side{display:none}
 kbd{background:#f1f3f6;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-family:inherit;font-size:12px;white-space:nowrap}
 #toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%) translateY(20px);background:#1f2633;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;z-index:200;font-size:13px}
 #toast.show{opacity:1;transform:translateX(-50%)}
+/* ---------- login ---------- */
+#login{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#eef3ff,#f7f8fb 55%,#eefaf3);padding:20px}
+body.authed #login{display:none}
+body:not(.authed) #app{visibility:hidden}
+#login .box{width:380px}
+#login .brand{padding:0 0 4px;font-size:22px}
+#login label{display:block;font-size:12px;color:var(--muted);margin-top:12px}
+#login label .field{margin-top:4px}
+#login .primary{width:100%;margin-top:18px;padding:11px}
+#login .links{display:flex;justify-content:space-between;margin-top:14px;font-size:13px}
+#login .links a{color:var(--accent);cursor:pointer;text-decoration:none}
+#loginMsg{min-height:18px;margin-top:12px;font-size:13px;color:var(--danger)}
+#loginMsg.ok{color:#22a356}
+.userbox{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12px}
+.userbox span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 @media (max-width:800px){#app{grid-template-columns:1fr}#side{position:fixed;z-index:50;left:0;top:0;bottom:0;width:280px;box-shadow:0 0 40px rgba(0,0,0,.2)}.docname{width:140px}}
 </style>
 </head>
 <body>
+<div id="login">
+  <form class="box" id="loginForm" autocomplete="on">
+    <div class="brand"><span class="logo">◆</span> FluxoLab</div>
+    <p id="loginSub">Entre com sua conta para acessar seus fluxogramas.</p>
+    <label>E-mail<input class="field" id="loginEmail" type="email" autocomplete="username" required></label>
+    <label>Senha<input class="field" id="loginPass" type="password" autocomplete="current-password" required minlength="6"></label>
+    <label id="pass2Wrap" style="display:none">Confirmar senha<input class="field" id="loginPass2" type="password" autocomplete="new-password" minlength="6"></label>
+    <button class="primary" id="loginBtn" type="submit">Entrar</button>
+    <div id="loginMsg"></div>
+    <div class="links"><a id="lnkMode">Criar conta</a><a id="lnkReset">Esqueci a senha</a></div>
+  </form>
+</div>
 <div id="app">
   <aside id="side">
     <div class="brand"><span class="logo">◆</span> FluxoLab</div>
@@ -133,6 +160,7 @@ kbd{background:#f1f3f6;border:1px solid var(--line);border-bottom-width:2px;bord
     <div class="sidefoot">
       <div class="muted small">Backup completo (fluxogramas + modelos)</div>
       <div class="row"><button class="ghost" id="btnBackup" title="Baixar um arquivo .json com tudo">⭳ Exportar</button><button class="ghost" id="btnRestore" title="Restaurar de um arquivo .json">⭱ Importar</button></div>
+      <div class="userbox"><span id="userEmail" title="Conta conectada"></span><button class="ghost" id="btnLogout">Sair</button></div>
     </div>
   </aside>
 
@@ -227,7 +255,7 @@ kbd{background:#f1f3f6;border:1px solid var(--line);border-bottom-width:2px;bord
 <div class="modal" id="helpModal">
   <div class="box" style="width:560px">
     <h3>Atalhos e dicas</h3>
-    <p>Tudo é salvo automaticamente neste navegador. Use “Exportar” na barra lateral para fazer backup.</p>
+    <p>Tudo é salvo automaticamente na nuvem, na sua conta: abre em qualquer computador e não some ao limpar o navegador. Use “Exportar” na barra lateral se quiser uma cópia extra em arquivo.</p>
     <div class="keys">
       <kbd>Tab</kbd><span>Criar subtópico do nó selecionado</span>
       <kbd>Enter</kbd><span>Criar tópico irmão (mesmo pai)</span>
@@ -265,6 +293,9 @@ kbd{background:#f1f3f6;border:1px solid var(--line);border-bottom-width:2px;bord
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <div id="toast"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 'use strict';
 /* ================= utilidades ================= */
@@ -278,12 +309,60 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 function download(name, data, type){const b=data instanceof Blob?data:new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const safeName = s => (s||'fluxograma').replace(/[\\/:*?"<>|]+/g,'').trim() || 'fluxograma';
 
-/* ================= armazenamento ================= */
-const STORE = 'fluxolab.v1';
-let store = (() => { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.docs) return Object.assign({templates:{}}, s); } catch(e){} return {docs:{}, templates:{}, last:null}; })();
-function persist(){ try { localStorage.setItem(STORE, JSON.stringify(store)); $('#statusL').textContent = 'Salvo automaticamente às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); } catch(e){ $('#statusL').textContent = '⚠ Não foi possível salvar (armazenamento cheio?). Exporte um backup.'; } }
+/* ================= armazenamento na nuvem (Firebase) =================
+   Mesmo projeto Firebase da Agenda FIT. Dados de cada conta:
+     users/{uid}/fluxolab/{id}          -> um fluxograma
+     users/{uid}/fluxolab_modelos/{id}  -> um modelo salvo
+   Só o dono da conta lê/grava (regra users/{uid}/** do Firestore). */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCXWUKCt5FPzmP7WIv2S9r9O0b_eSn9HuI',
+  authDomain: 'agenda-financeira-fit.firebaseapp.com',
+  projectId: 'agenda-financeira-fit',
+  storageBucket: 'agenda-financeira-fit.firebasestorage.app',
+  messagingSenderId: '303381017372',
+  appId: '1:303381017372:web:710d4732ccbf2b679240d9'
+};
+const OLD_LOCAL = 'fluxolab.v1', LAST_KEY = 'fluxolab.last';
+let store = {docs:{}, templates:{}, last:null};
+let fbAuth = null, db = null, user = null, loaded = false, saving = false, again = false, saveError = false;
+const saved = {docs: new Map(), templates: new Map()};      // última versão gravada na nuvem (texto JSON)
+const COLS = {docs: 'fluxolab', templates: 'fluxolab_modelos'};
+const colRef = kind => db.collection('users').doc(user.uid).collection(COLS[kind]);
+const hhmm = () => new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+function setSync(t){ $('#statusL').textContent = t; }
+const hasPending = () => ['docs','templates'].some(k => Object.keys(store[k]).some(id => saved[k].get(id) !== JSON.stringify(store[k][id])) || [...saved[k].keys()].some(id => !store[k][id]));
+async function persist(){
+  if (store.last) try { localStorage.setItem(LAST_KEY, store.last); } catch(_){}
+  if (!user || !loaded) return;
+  if (saving) { again = true; return; }
+  saving = true;
+  try {
+    const ops = [];
+    for (const k of ['docs','templates']) {
+      for (const id in store[k]) { const s = JSON.stringify(store[k][id]); if (saved[k].get(id) !== s) ops.push({k, id, s}); }
+      for (const id of saved[k].keys()) if (!store[k][id]) ops.push({k, id, s: null});
+    }
+    if (!ops.length) { saving = false; return; }
+    setSync('Salvando na nuvem…');
+    for (let i = 0; i < ops.length; i += 400) {
+      const part = ops.slice(i, i + 400), batch = db.batch();
+      part.forEach(o => o.s == null ? batch.delete(colRef(o.k).doc(o.id)) : batch.set(colRef(o.k).doc(o.id), JSON.parse(o.s)));
+      await batch.commit();
+      part.forEach(o => o.s == null ? saved[o.k].delete(o.id) : saved[o.k].set(o.id, o.s));
+    }
+    saveError = false; setSync('☁ Salvo na nuvem às ' + hhmm());
+  } catch (e) {
+    console.error(e); saveError = true;
+    const perm = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+    setSync(perm ? '⚠ O Firebase recusou a gravação (regras do Firestore). Nada foi apagado.' : '⚠ Sem conexão: as alterações serão enviadas assim que a internet voltar.');
+    clearTimeout(persist.retry); persist.retry = setTimeout(persistSoon, 8000);
+  } finally {
+    saving = false;
+    if (again) { again = false; persistSoon(); }
+  }
+}
 let pT, sT;
-function persistSoon(){ clearTimeout(pT); pT = setTimeout(persist, 250); }
+function persistSoon(){ clearTimeout(pT); pT = setTimeout(persist, 800); }
 function sidebarSoon(){ clearTimeout(sT); sT = setTimeout(renderSidebar, 200); }
 function save(){ if(!doc) return; doc.updated = Date.now(); persistSoon(); sidebarSoon(); }
 
@@ -831,7 +910,7 @@ document.addEventListener('keydown', e => {
     else if (K === 'd') { e.preventDefault(); if (copySel()) paste(); }
     else if (K === 'a') { e.preventDefault(); sel = new Set(doc.nodes.map(n => n.id)); selEdge = null; render(); }
     else if (K === 'b') { e.preventDefault(); const ns = selNodes(); if (ns.length) setProp('bold', !ns.every(n => n.bold)); }
-    else if (K === 's') { e.preventDefault(); persist(); toast('Salvo neste navegador ✓'); }
+    else if (K === 's') { e.preventDefault(); persist(); toast('Salvando na nuvem…'); }
     else if (k === '=' || k === '+') { e.preventDefault(); zoomCenter(1.2); }
     else if (k === '-') { e.preventDefault(); zoomCenter(1/1.2); }
     else if (k === '0') { e.preventDefault(); fitView(); }
@@ -1031,11 +1110,118 @@ $('#newName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 
 /* ================= início ================= */
 window.addEventListener('resize', () => doc && applyView());
-window.addEventListener('beforeunload', () => { if (editing) commitEdit(); persist(); });
-(function init(){
-  let id = store.last && store.docs[store.last] ? store.last : Object.values(store.docs).sort((a, b) => b.updated - a.updated)[0]?.id;
+window.addEventListener('beforeunload', e => {
+  if (editing) commitEdit();
+  if (user && loaded && hasPending()) { persist(); e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ================= login e carga dos dados ================= */
+const AUTH_ERRORS = {
+  'auth/invalid-email': 'E-mail inválido.',
+  'auth/missing-password': 'Informe a senha.',
+  'auth/invalid-credential': 'E-mail ou senha incorretos.',
+  'auth/user-not-found': 'Usuário não encontrado.',
+  'auth/wrong-password': 'Senha incorreta.',
+  'auth/email-already-in-use': 'Este e-mail já tem cadastro. Use “Entrar”.',
+  'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
+  'auth/network-request-failed': 'Falha de rede. Confira a internet.',
+  'auth/unauthorized-domain': 'Este endereço não está autorizado no Firebase (Authentication › Settings › Authorized domains).'
+};
+const authErr = e => AUTH_ERRORS[e && e.code] || (e && e.message) || String(e);
+let signup = false;
+function loginMsg(t, ok){ const m = $('#loginMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+function setMode(s){
+  signup = s;
+  $('#pass2Wrap').style.display = s ? '' : 'none';
+  $('#loginBtn').textContent = s ? 'Criar conta' : 'Entrar';
+  $('#lnkMode').textContent = s ? 'Já tenho conta' : 'Criar conta';
+  $('#loginSub').textContent = s ? 'Crie sua conta. Seus fluxogramas ficam guardados nela, protegidos por senha.' : 'Entre com sua conta para acessar seus fluxogramas.';
+  $('#loginPass').autocomplete = s ? 'new-password' : 'current-password';
+  loginMsg('');
+}
+$('#lnkMode').onclick = () => setMode(!signup);
+$('#lnkReset').onclick = async () => {
+  const em = $('#loginEmail').value.trim();
+  if (!em) return loginMsg('Digite seu e-mail acima e clique de novo em “Esqueci a senha”.');
+  try { await fbAuth.sendPasswordResetEmail(em); loginMsg('Enviamos um link para redefinir a senha para ' + em + '.', true); }
+  catch (e) { loginMsg(authErr(e)); }
+};
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!fbAuth) return loginMsg('Não foi possível carregar o Firebase. Confira a internet e recarregue a página.');
+  const em = $('#loginEmail').value.trim(), pw = $('#loginPass').value;
+  if (signup && pw !== $('#loginPass2').value) return loginMsg('As senhas não conferem.');
+  $('#loginBtn').disabled = true; loginMsg(signup ? 'Criando conta…' : 'Entrando…', true);
+  try { signup ? await fbAuth.createUserWithEmailAndPassword(em, pw) : await fbAuth.signInWithEmailAndPassword(em, pw); }
+  catch (err) { loginMsg(authErr(err)); }
+  finally { $('#loginBtn').disabled = false; }
+};
+$('#btnLogout').onclick = async () => {
+  if (editing) commitEdit();
+  if (hasPending()) { await persist(); if (hasPending() && !await dialog({title:'Sair mesmo assim?', msg:'Algumas alterações ainda não chegaram à nuvem (sem conexão?). Se sair agora, elas serão perdidas.', ok:'Sair', danger:true})) return; }
+  await fbAuth.signOut();
+};
+
+async function loadCloud(){
+  setSync('Carregando seus fluxogramas…');
+  const [ds, ts] = await Promise.all([colRef('docs').get(), colRef('templates').get()]);
+  store = {docs:{}, templates:{}, last:null}; saved.docs.clear(); saved.templates.clear();
+  ds.forEach(s => { const d = Object.assign({id: s.id}, s.data()); store.docs[s.id] = d; saved.docs.set(s.id, JSON.stringify(d)); });
+  ts.forEach(s => { const t = Object.assign({id: s.id}, s.data()); store.templates[s.id] = t; saved.templates.set(s.id, JSON.stringify(t)); });
+  loaded = true;
+}
+async function migrateLocal(){
+  // fluxogramas da versão anterior, que ficavam só neste navegador
+  let old; try { old = JSON.parse(localStorage.getItem(OLD_LOCAL)); } catch(_){}
+  if (!old || !old.docs) return;
+  const docs = Object.values(old.docs).filter(d => !store.docs[d.id]), tpls = Object.values(old.templates || {}).filter(t => !store.templates[t.id]);
+  if (docs.length || tpls.length) {
+    const ok = await dialog({title:'Enviar para a nuvem?', msg:`Encontrei ${docs.length} fluxograma(s) e ${tpls.length} modelo(s) salvos só neste navegador. Enviar para a sua conta para não perdê-los?`, ok:'Enviar para a nuvem'});
+    if (!ok) return;
+    docs.forEach(d => store.docs[d.id] = d); tpls.forEach(t => store.templates[t.id] = t);
+    await persist();
+    if (hasPending()) { toast('Não foi possível enviar agora; tente de novo mais tarde.'); return; }
+    toast('Fluxogramas enviados para a nuvem ✓');
+  }
+  try { localStorage.removeItem(OLD_LOCAL); } catch(_){}
+}
+function startApp(){
+  let pref = null; try { pref = localStorage.getItem(LAST_KEY); } catch(_){}
+  let id = pref && store.docs[pref] ? pref : Object.values(store.docs).sort((a, b) => b.updated - a.updated)[0]?.id;
   if (!id) { const d = newDoc(BUILTIN[1].build(), 'Exemplo — Fluxograma de projeto'); id = d.id; }
-  openDoc(id);
+  document.body.classList.add('authed');
+  openDoc(id); persist();
+}
+function resetApp(){
+  doc = null; store = {docs:{}, templates:{}, last:null}; loaded = false; saved.docs.clear(); saved.templates.clear();
+  sel = new Set(); selEdge = null; undo = []; redo = []; clip = null;
+  layer.innerHTML = ''; $('#list').innerHTML = '';
+  $$('.modal.open').forEach(m => m.classList.remove('open'));
+  document.body.classList.remove('authed');
+  $('#loginPass').value = ''; $('#loginPass2').value = ''; setMode(false);
+  if (resetApp.msg) { loginMsg(resetApp.msg); resetApp.msg = null; }
+}
+(function initFirebase(){
+  if (!window.firebase) { loginMsg('Não foi possível carregar o Firebase. Confira a internet e recarregue a página.'); return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  fbAuth = firebase.auth(); db = firebase.firestore();
+  fbAuth.onAuthStateChanged(async u => {
+    user = u;
+    if (!u) { resetApp(); return; }
+    $('#userEmail').textContent = u.email || '';
+    loginMsg('Carregando seus fluxogramas…', true);
+    try { await loadCloud(); }
+    catch (e) {
+      console.error(e);
+      const perm = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+      resetApp.msg = perm ? 'O Firebase recusou o acesso. No Firebase Console › Firestore › Regras, permita users/{uid}/** quando request.auth.uid == uid.' : 'Não foi possível carregar seus dados: ' + (e.message || e);
+      await fbAuth.signOut().catch(() => {}); return;
+    }
+    loginMsg('');
+    startApp();
+    await migrateLocal(); renderSidebar();
+  });
 })();
 </script>
 </body>
