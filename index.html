@@ -310,17 +310,18 @@ function download(name, data, type){const b=data instanceof Blob?data:new Blob([
 const safeName = s => (s||'fluxograma').replace(/[\\/:*?"<>|]+/g,'').trim() || 'fluxograma';
 
 /* ================= armazenamento na nuvem (Firebase) =================
-   Mesmo projeto Firebase da Agenda FIT. Dados de cada conta:
+   Projeto Firebase próprio do FluxoLab (fluxolab-fb62f), separado da Agenda FIT.
+   Dados de cada conta:
      users/{uid}/fluxolab/{id}          -> um fluxograma
      users/{uid}/fluxolab_modelos/{id}  -> um modelo salvo
    Só o dono da conta lê/grava (regra users/{uid}/** do Firestore). */
 const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyCXWUKCt5FPzmP7WIv2S9r9O0b_eSn9HuI',
-  authDomain: 'agenda-financeira-fit.firebaseapp.com',
-  projectId: 'agenda-financeira-fit',
-  storageBucket: 'agenda-financeira-fit.firebasestorage.app',
-  messagingSenderId: '303381017372',
-  appId: '1:303381017372:web:710d4732ccbf2b679240d9'
+  apiKey: 'AIzaSyBi4WoX1Ptb0bQVWkOieR-2Kc_Gpco0atc',
+  authDomain: 'fluxolab-fb62f.firebaseapp.com',
+  projectId: 'fluxolab-fb62f',
+  storageBucket: 'fluxolab-fb62f.firebasestorage.app',
+  messagingSenderId: '556165886137',
+  appId: '1:556165886137:web:cad82cafb48e9c470c6b68'
 };
 const OLD_LOCAL = 'fluxolab.v1', LAST_KEY = 'fluxolab.last';
 let store = {docs:{}, templates:{}, last:null};

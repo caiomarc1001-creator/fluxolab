@@ -5,7 +5,7 @@ Editor de fluxogramas e mapas mentais de projetos, em um único arquivo HTML (se
 ## Como usar
 
 - Publicado pelo GitHub Pages; para testar localmente rode `powershell -ExecutionPolicy Bypass -File serve.ps1` e acesse http://localhost:8095.
-- Login por e-mail e senha (Firebase Authentication, mesmo projeto da Agenda FIT `agenda-financeira-fit`).
+- Login por e-mail e senha (Firebase Authentication), no projeto Firebase próprio `fluxolab-fb62f` (plano gratuito Spark), separado da Agenda FIT. Firestore em `southamerica-east1` (São Paulo).
 - Os fluxogramas ficam no Firestore, em `users/{uid}/fluxolab/{id}`, e os modelos em `users/{uid}/fluxolab_modelos/{id}`. Só o dono da conta lê e grava (regra `users/{uid}/**`). Nada fica guardado só no navegador.
 - Na primeira entrada, fluxogramas da versão antiga (salvos só no navegador) são oferecidos para envio à nuvem.
 - **Exportar** na barra lateral gera uma cópia extra em `.json` (não envie esses arquivos ao GitHub).
