@@ -63,6 +63,10 @@ body.noside #side{display:none}
 .docname:hover{border-color:var(--line)}.docname:focus{border-color:var(--accent);background:#fff}
 .grp{display:inline-flex;align-items:center;gap:2px}
 .grp.disabled{opacity:.35;pointer-events:none}
+/* os botões de caixa e de linha ocupam o mesmo espaço: trocar entre eles não muda o tamanho da barra */
+.fmtslot{display:inline-grid}
+.fmtslot>.grp{grid-area:1/1}
+.fmtslot>.grp.hidden{visibility:hidden;pointer-events:none}
 .sw{width:20px;height:20px;border-radius:50%;border:2px solid;padding:0;margin:0 1px}
 .sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent)}
 .mwrap{position:relative}
@@ -88,7 +92,11 @@ body.noside #side{display:none}
 .edge:hover .vis{stroke:#5b6b8a}
 .edge.sel .vis{stroke:var(--accent);stroke-width:3px}
 #overlay{pointer-events:none}
-#editor{position:absolute;display:none;z-index:10;border:2px solid var(--accent);border-radius:8px;background:#fff;resize:none;overflow:hidden;text-align:center;outline:none;padding:0 6px;font-family:inherit;color:var(--text);box-shadow:0 4px 16px rgba(47,111,237,.25);white-space:pre-wrap}
+#editor{position:absolute;display:none;z-index:10;border:3px solid #f5a300;border-radius:8px;background:#fff8dc;resize:none;overflow:hidden;text-align:center;outline:none;padding:0 6px;font-family:inherit;color:var(--text);white-space:pre-wrap;caret-color:#d93f3f;animation:editPulse 1.4s ease-in-out infinite}
+#editor::placeholder{color:#b08a2e;font-style:italic}
+@keyframes editPulse{0%,100%{box-shadow:0 0 0 3px rgba(245,163,0,.25),0 6px 18px rgba(245,163,0,.25)}50%{box-shadow:0 0 0 7px rgba(245,163,0,.12),0 6px 18px rgba(245,163,0,.35)}}
+#editHint{position:absolute;display:none;z-index:11;transform:translate(-50%,-100%);background:#1f2633;color:#fff;font-size:12px;padding:5px 10px;border-radius:7px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+#editHint::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1f2633}
 #zoombar{position:absolute;right:14px;bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;box-shadow:0 4px 14px rgba(20,30,50,.08);z-index:5}
 #zoombar button{border:0;background:none;width:34px;height:34px;font-size:16px}
 #zoombar button:hover{background:#f1f3f6}
@@ -176,6 +184,7 @@ body:not(.authed) #app{visibility:hidden}
       <button class="tb" id="btnAddSib" title="Adicionar tópico irmão (Enter)">＋ Irmão</button>
       <button class="tb" id="btnAddFree" title="Novo nó solto (ou duplo clique no fundo)">＋ Nó</button>
       <span class="sep"></span>
+      <div class="fmtslot">
       <div class="grp" id="fmtNode">
         <button class="tb" data-shape="rect" title="Processo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/></svg></button>
         <button class="tb" data-shape="round" title="Início / Fim"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/></svg></button>
@@ -189,10 +198,11 @@ body:not(.authed) #app{visibility:hidden}
         <button class="tb" id="btnBold" title="Negrito (Ctrl+B)"><b>B</b></button>
         <button class="tb" id="btnDel" title="Excluir (Delete)">🗑</button>
       </div>
-      <div class="grp" id="fmtEdge" style="display:none">
+      <div class="grp hidden" id="fmtEdge">
         <button class="tb" id="btnEdgeLabel" title="Escrever texto na linha (duplo clique na linha)">✎ Texto da linha</button>
         <button class="tb" id="btnEdgeFlip" title="Inverter direção da seta">⇄ Inverter</button>
         <button class="tb" id="btnEdgeDel" title="Excluir linha (Delete)">🗑</button>
+      </div>
       </div>
       <span class="grow"></span>
       <div class="mwrap"><button class="tb" data-menu="mLines" title="Estilo das conexões">〰 Linhas ▾</button>
@@ -225,6 +235,7 @@ body:not(.authed) #app{visibility:hidden}
         <g id="vp"><g id="layer"></g><g id="overlay"></g></g>
       </svg>
       <textarea id="editor" spellcheck="false"></textarea>
+      <div id="editHint">✎ Digite agora · <b>Enter</b> salva · <b>Esc</b> cancela</div>
       <div id="emptyHint"><div><b>Fluxograma vazio</b><br>Dê um duplo clique no fundo ou pressione <kbd>Tab</kbd> para criar o primeiro tópico.</div></div>
       <div id="zoombar">
         <button id="zOut" title="Diminuir zoom (Ctrl −)">−</button>
@@ -664,8 +675,8 @@ function render(){
 function updateToolbar(){
   const ns = selNodes();
   $('#fmtNode').classList.toggle('disabled', !ns.length);
-  $('#fmtNode').style.display = selEdge ? 'none' : '';
-  $('#fmtEdge').style.display = selEdge ? '' : 'none';
+  $('#fmtNode').classList.toggle('hidden', !!selEdge);
+  $('#fmtEdge').classList.toggle('hidden', !selEdge);
   const all = (k, v) => ns.length && ns.every(n => (n[k] || false) === v);
   $$('[data-shape]').forEach(b => b.classList.toggle('on', all('shape', b.dataset.shape)));
   $$('#swatches .sw').forEach(b => b.classList.toggle('on', all('color', b.dataset.color)));
@@ -769,16 +780,23 @@ function organize(mode){
 }
 
 /* ================= edição de texto ================= */
+// Abre o campo de edição com o cursor piscando no fim do texto (caixas novas começam vazias).
+function openEditor(value, placeholder){
+  ta.value = value; ta.placeholder = placeholder;
+  ta.style.display = 'block'; $('#editHint').style.display = 'block'; placeEditor();
+  const focusEnd = () => { if (!editing) return; ta.focus(); const L = ta.value.length; ta.setSelectionRange(L, L); };
+  focusEnd(); requestAnimationFrame(focusEnd); setTimeout(focusEnd, 60);
+}
+function closeEditor(){ ta.style.display = 'none'; $('#editHint').style.display = 'none'; }
 function startEdit(id, {replace = false, isNew = false} = {}){
   const n = nodeById(id); if (!n) return;
-  editing = {kind: 'node', id, isNew};
-  ta.value = replace ? '' : n.text; render();
-  ta.style.display = 'block'; placeEditor(); ta.focus(); if (!replace) ta.select();
+  editing = {kind: 'node', id, isNew}; render();
+  openEditor(replace || isNew ? '' : n.text, 'Digite o texto…');
 }
 function startEdgeEdit(id, {replace = false} = {}){
   const e = doc.edges.find(x => x.id === id); if (!e) return;
-  editing = {kind: 'edge', id}; ta.value = replace ? '' : e.label || ''; render();
-  ta.style.display = 'block'; placeEditor(); ta.focus(); if (!replace) ta.select();
+  editing = {kind: 'edge', id}; render();
+  openEditor(replace ? '' : e.label || '', 'Texto da linha…');
 }
 function placeEditor(){
   if (!editing) return;
@@ -792,19 +810,23 @@ function placeEditor(){
     const p = edgePath(nodeById(e.from), nodeById(e.to), doc.settings.edgeStyle);
     const ls = wrap(ta.value || 'M', LFONT, 150); cx = p.mx; cy = p.my; w = 170; h = ls.length * 15 + 14; lines = ls.length; lh = 15; fs = 12;
   }
-  Object.assign(ta.style, {left: (cx*k + v.x - w*k/2) + 'px', top: (cy*k + v.y - h*k/2) + 'px', width: w*k + 'px', height: h*k + 'px',
-    fontSize: fs*k + 'px', lineHeight: lh*k + 'px', paddingTop: Math.max(0, (h*k - lines*lh*k)/2 - 2) + 'px',
+  const sx = cx*k + v.x, sy = cy*k + v.y; // centro da caixa na tela
+  const z = Math.max(k, 0.9);              // com zoom baixo, o campo de edição continua legível
+  Object.assign(ta.style, {left: (sx - w*z/2) + 'px', top: (sy - h*z/2) + 'px', width: w*z + 'px', height: h*z + 'px',
+    fontSize: fs*z + 'px', lineHeight: lh*z + 'px', paddingTop: Math.max(0, (h*z - lines*lh*z)/2 - 3) + 'px',
     fontWeight: editing.kind === 'node' && nodeById(editing.id).bold ? '600' : '400'});
+  Object.assign($('#editHint').style, {left: sx + 'px', top: (sy - h*z/2 - 10) + 'px'});
 }
 function commitEdit(){
   if (!editing) return;
-  const ed = editing, val = ta.value.replace(/\s+$/, '');
-  editing = null; ta.style.display = 'none';
-  if (ed.kind === 'node') { const n = nodeById(ed.id); if (n && val !== n.text) { if (!ed.isNew) snapshot(); n.text = val; save(); } }
+  const ed = editing; let val = ta.value.replace(/\s+$/, '');
+  editing = null; closeEditor();
+  if (ed.kind === 'node') { const n = nodeById(ed.id); if (ed.isNew && !val) val = n ? n.text : val;
+    if (n && val !== n.text) { if (!ed.isNew) snapshot(); n.text = val; save(); } }
   else { const e = doc.edges.find(x => x.id === ed.id); if (e && val !== (e.label || '')) { snapshot(); e.label = val; save(); } }
   render(); return ed;
 }
-function cancelEdit(){ editing = null; ta.style.display = 'none'; render(); }
+function cancelEdit(){ editing = null; closeEditor(); render(); }
 ta.addEventListener('input', placeEditor);
 ta.addEventListener('keydown', e => {
   e.stopPropagation();
@@ -822,6 +844,10 @@ function isDouble(key, e){
 }
 svg.addEventListener('pointerdown', e => {
   if (!doc) return;
+  // Impede que o navegador mova o foco depois deste clique: sem isso, o 2º clique de um
+  // duplo clique tirava o foco do campo de edição recém-aberto e ele fechava na hora.
+  e.preventDefault();
+  const act = document.activeElement; if (act && act !== ta && act !== document.body && act.blur) act.blur();
   const p = toWorld(e), t = e.target;
   try { svg.setPointerCapture(e.pointerId); } catch(_){}
   if (e.button === 1 || e.button === 2) { drag = {type:'pan', sx:e.clientX, sy:e.clientY, vx:doc.view.x, vy:doc.view.y, moved:true}; svg.classList.add('panning'); return; }
