@@ -124,6 +124,31 @@ body.noside #side{display:none}
 .swmenu .tsw:hover{transform:scale(1.1);background:inherit}
 .swmenu .reset{grid-column:1/-1;justify-content:center;border:1px solid var(--line)}
 .acolor{font-weight:700;border-bottom:3px solid #d93f3f;line-height:1}
+/* anexos */
+.attb{cursor:pointer}
+.attb:hover rect{stroke:var(--accent);fill:#eef3ff}
+.nimg{cursor:zoom-in}
+#stage.dropping{outline:3px dashed var(--accent);outline-offset:-6px}
+#attList{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px;max-height:52vh;overflow:auto}
+#attList .empty{color:var(--muted);text-align:center;padding:18px;border:1px dashed var(--line);border-radius:10px}
+.arow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.arow .aic{width:54px;height:54px;border-radius:7px;background:#f1f3f6;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none;overflow:hidden;cursor:pointer}
+.arow .aic img{width:100%;height:100%;object-fit:cover}
+.arow .ainfo{flex:1 1 140px;min-width:0}
+.arow .aname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .ameta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .aact{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-left:auto}
+.arow .aact button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 8px;font-size:12.5px}
+.arow .aact button:hover{border-color:var(--accent);color:var(--accent)}
+.arow .aact button.on{background:#eef3ff;border-color:var(--accent);color:var(--accent)}
+.attadd{display:flex;gap:8px;flex-wrap:wrap}
+.attnote{font-size:12px;color:var(--muted);margin:10px 0 0!important}
+#attBusy{font-size:13px;color:var(--accent);margin-top:8px;display:none}
+#lightbox{z-index:150;flex-direction:column;gap:10px;background:rgba(15,20,30,.88)}
+#lightbox img{max-width:94vw;max-height:80vh;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#fff}
+#lightbox .lbbar{display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;max-width:94vw}
+#lightbox .lbbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lightbox .lbbar button{border:1px solid rgba(255,255,255,.4);background:none;color:#fff;border-radius:7px;padding:5px 10px}
 #zoombar{position:absolute;right:14px;bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;box-shadow:0 4px 14px rgba(20,30,50,.08);z-index:5}
 #zoombar button{border:0;background:none;width:34px;height:34px;font-size:16px}
 #zoombar button:hover{background:#f1f3f6}
@@ -231,6 +256,7 @@ body:not(.authed) #app{visibility:hidden}
         <button class="tb" id="btnItalic" title="Itálico (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
         <button class="tb" id="btnUnder" title="Sublinhado (Ctrl+U)"><u>U</u></button>
         <span class="sep"></span>
+        <button class="tb" id="btnAtt" title="Anexos da caixa: imagens, arquivos e links (também dá para arrastar arquivos até a caixa ou colar uma imagem com Ctrl+V)">📎 Anexos</button>
         <button class="tb" id="btnAuto" title="Ligado: a caixa cresce e diminui com o texto. Para um tamanho fixo, arraste o quadradinho no canto da caixa.">⤡ Tamanho auto</button>
         <button class="tb" id="btnDel" title="Excluir (Delete)">🗑</button>
       </div>
@@ -357,10 +383,32 @@ body:not(.authed) #app{visibility:hidden}
       <kbd>Forma “T”</kbd><span>Só o texto, sem caixa, mantendo as linhas</span>
       <kbd>□ no canto</kbd><span>Arraste para mudar o tamanho da caixa · “Tamanho auto” volta a acompanhar o texto</span>
       <kbd>● na linha</kbd><span>Arraste a bolinha no meio da linha selecionada para curvá-la · “Endireitar” desfaz a curva</span>
+      <kbd>📎 Anexos</kbd><span>Imagens, arquivos (até 5 MB) e links em cada caixa · arraste arquivos até a caixa ou cole uma imagem com Ctrl+V · duplo clique na imagem: ver inteira</span>
     </div>
     <div class="btns"><button class="primary" data-close>Entendi</button></div>
   </div>
 </div>
+
+<!-- anexos da caixa -->
+<div class="modal" id="attModal">
+  <div class="box" style="width:560px">
+    <h3>📎 Anexos</h3>
+    <p id="attFor"></p>
+    <div id="attList"></div>
+    <div class="attadd">
+      <button class="primary" id="attAddFile">🖼 Imagem ou arquivo</button>
+      <button class="ghost" id="attAddLink">🔗 Link</button>
+    </div>
+    <div id="attBusy"></div>
+    <p class="attnote">Fica guardado na sua conta, junto com os fluxogramas. Imagens são reduzidas automaticamente; outros arquivos podem ter até 5 MB. Também dá para arrastar arquivos até uma caixa ou colar uma imagem (Ctrl+V) com a caixa selecionada.</p>
+    <div class="btns"><button class="primary" data-close>Fechar</button></div>
+  </div>
+</div>
+<div class="modal" id="lightbox">
+  <img id="lbImg" alt="">
+  <div class="lbbar"><span id="lbName"></span><button id="lbDown">⭳ Baixar</button><button data-close>✕ Fechar</button></div>
+</div>
+<input type="file" id="attIn" multiple hidden>
 
 <!-- diálogo genérico -->
 <div class="modal" id="dlg">
@@ -530,13 +578,28 @@ function innerW(shape, w){
 }
 const isFixed = n => n.fw > 0 && n.fh > 0;
 const gcache = new Map();
+// imagem anexada que aparece dentro da caixa (n.cover = id do anexo)
+const coverOf = n => n.cover && (n.att || []).find(a => a.id === n.cover && a.k === 'img');
 function geom(n){
-  const key = JSON.stringify([n.shape, n.text, n.rich, n.fs, n.tc, n.color, n.bold, n.italic, n.underline, n.fw, n.fh]);
+  const cv = coverOf(n);
+  const key = JSON.stringify([n.shape, n.text, n.rich, n.fs, n.tc, n.color, n.bold, n.italic, n.underline, n.fw, n.fh, cv && [cv.id, cv.iw, cv.ih]]);
   let g = gcache.get(key); if (g) return g;
   const base = nodeBase(n), fixed = isFixed(n);
   const maxw = fixed ? Math.max(16, innerW(n.shape, n.fw)) : Math.max(MAXW, base.s * 10);
   const L = layoutText(runsOf(n), base, maxw), tw = L.tw, th = L.th;
   let w, h;
+  if (cv) { // imagem em cima, texto embaixo
+    const hasText = !!(n.text || '').trim(), tb = hasText ? th + 8 : 0, ar = (cv.ih || 1) / (cv.iw || 1);
+    let iw, ih;
+    if (fixed) { w = n.fw; h = n.fh; const aw = Math.max(10, w - 20), ah = Math.max(10, h - 20 - tb); iw = Math.min(aw, ah / ar); ih = iw * ar; }
+    else { iw = Math.min(cv.iw || 200, 200); ih = iw * ar; if (ih > 220) { ih = 220; iw = ih / ar; }
+      w = Math.max(tw + 30, iw + 20, 90); h = ih + tb + 20; }
+    const top = -(ih + tb) / 2;
+    g = {w: Math.round(w), h: Math.round(h), lines: L.lines, tw, th, base, ty: top + ih + 8,
+         img: {id: cv.id, w: Math.round(iw), h: Math.round(ih), y: Math.round(top)}, hasText};
+    if (gcache.size > 3000) gcache.clear();
+    gcache.set(key, g); return g;
+  }
   if (fixed) { w = n.fw; h = n.fh; }
   else {
     w = Math.max(tw + 30, 90); h = Math.max(th + 20, 42);
@@ -572,7 +635,8 @@ function textSvg(lines, color, bold, size, lh){
 }
 // texto da caixa: cada trecho com seu tamanho, cor, negrito, itálico e sublinhado
 function richSvg(g){
-  let y = -g.th / 2, out = '<text text-anchor="middle" style="white-space:pre">';
+  if (g.img && !g.hasText) return '';
+  let y = g.ty ?? -g.th / 2, out = '<text text-anchor="middle" style="white-space:pre">';
   for (const L of g.lines) {
     const base = y + (L.h - L.max) / 2 + L.max * 0.8; let first = true;
     for (const tk of L.toks) {
@@ -654,7 +718,16 @@ function content(d, o = {}){
   for (const n of d.nodes) {
     const g = geom(n), c = colorOf(n.color), sel = o.sel && o.sel.has(n.id);
     N += `<g class="node${sel ? ' sel' : ''}${n.shape === 'text' ? ' textonly' : ''}" data-node="${n.id}" transform="translate(${n.x},${n.y})">${shapeSvg(n.shape, g, c)}`;
+    if (g.img) {
+      const im = g.img, src = thumbOf(im.id);
+      N += src ? `<image class="nimg" data-img="${im.id}" href="${src}" x="${-im.w/2}" y="${im.y}" width="${im.w}" height="${im.h}" preserveAspectRatio="xMidYMid slice"><title>Duplo clique: ver a imagem inteira</title></image>`
+               : `<g data-img="${im.id}"><rect x="${-im.w/2}" y="${im.y}" width="${im.w}" height="${im.h}" rx="4" fill="#eef1f6"/><text x="0" y="${im.y + im.h/2}" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#8a93a6">${attMeta.get(im.id) && attMeta.get(im.id).missing ? 'imagem apagada' : 'carregando imagem…'}</text></g>`;
+    }
     if (o.editing !== n.id) N += richSvg(g);
+    if (n.att && n.att.length && !o.noBadge) {
+      const bw = 30 + String(n.att.length).length * 7;
+      N += `<g class="attb" data-att="${n.id}" transform="translate(${g.w/2 - 6},${-g.h/2 + 2}) scale(${hs})"><rect x="${-bw/2}" y="-11" width="${bw}" height="22" rx="11" fill="#ffffff" stroke="#c9d0dc"/><text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#3b4558">📎 ${n.att.length}</text><title>Anexos: clique para ver, abrir ou adicionar</title></g>`;
+    }
     if (o.handle === n.id) {
       const dir = childDir(n);
       const hx = dir.h ? dir.s * (g.w/2 + 16*hs) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + 16*hs);
@@ -676,7 +749,7 @@ function exportSvg(d, {pad = 40, bg = true, thumb = false} = {}){
   const b = bounds(d), x = b.x - pad, y = b.y - pad, w = b.w + pad*2, h = b.h + pad*2;
   const size = thumb ? 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"' : `width="${Math.ceil(w)}" height="${Math.ceil(h)}"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" ${size} font-family="${FONTFAM}">${DEFS}` +
-    (bg ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff"/>` : '') + content(d) + '</svg>';
+    (bg ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff"/>` : '') + content(d, {noBadge: true}) + '</svg>';
 }
 
 /* ================= layout automático ================= */
@@ -851,6 +924,7 @@ function updateToolbar(){
   $('#btnItalic').classList.toggle('on', all('italic', true));
   $('#btnUnder').classList.toggle('on', all('underline', true));
   $('#btnAuto').classList.toggle('on', ns.length > 0 && ns.every(n => !isFixed(n)));
+  $('#btnAtt').disabled = ns.length !== 1;
   const fsAll = ns.length && ns.every(n => (n.fs || 14) === (ns[0].fs || 14)) ? (ns[0].fs || 14) : null;
   $$('[data-fs]').forEach(b => b.classList.toggle('on', +b.dataset.fs === fsAll));
   const ed = selEdge && doc.edges.find(x => x.id === selEdge);
@@ -1139,10 +1213,17 @@ svg.addEventListener('pointerdown', e => {
     if (isDouble('b' + id, e)) { drag = null; startEdgeEdit(id); return; }
     drag = {type:'bend', id, sx:e.clientX, sy:e.clientY, b0: Object.assign({x:0, y:0}, ed.bend), moved:false}; return;
   }
+  const ab = t.closest('[data-att]');
+  if (ab) { drag = null; sel = new Set([ab.dataset.att]); selEdge = null; render(); openAtt(ab.dataset.att); return; }
   if (h) { drag = {type:'connect', from:h.dataset.handle, sx:e.clientX, sy:e.clientY}; return; }
   if (nEl) {
     const id = nEl.dataset.node;
-    if (isDouble('n' + id, e)) { drag = null; sel = new Set([id]); startEdit(id); return; }
+    if (isDouble('n' + id, e)) {
+      drag = null; sel = new Set([id]);
+      const im = t.closest('[data-img]'), n = nodeById(id), a = im && (n.att || []).find(x => x.id === im.dataset.img);
+      if (a) { render(); viewImage(a); } else startEdit(id);
+      return;
+    }
     const multi = e.shiftKey || e.ctrlKey || e.metaKey, was = sel.has(id);
     if (multi) { was ? sel.delete(id) : sel.add(id); } else if (!was) sel = new Set([id]);
     selEdge = null; render();
@@ -1234,7 +1315,7 @@ document.addEventListener('keydown', e => {
     else if (K === 'y') { e.preventDefault(); doRedo(); }
     else if (K === 'c') { if (copySel()) toast('Copiado'); }
     else if (K === 'x') { if (copySel()) delSel(); }
-    else if (K === 'v') { paste(); }
+    else if (K === 'v') { /* no evento "paste": pode ser caixa copiada ou imagem */ }
     else if (K === 'd') { e.preventDefault(); if (copySel()) paste(); }
     else if (K === 'a') { e.preventDefault(); sel = new Set(doc.nodes.map(n => n.id)); selEdge = null; render(); }
     else if (K === 'b') { e.preventDefault(); toggleBase('bold', 'b'); }
@@ -1372,6 +1453,216 @@ $('#btnSaveTpl').onclick = async () => {
   store.templates[t.id] = t; persist(); tab = 'tpls'; setTab(); toast('Modelo arquivado ✓');
 };
 
+/* ================= anexos ================= *
+   Cada caixa guarda só a lista (n.att = [{id, k:'img'|'file'|'link', name, size, iw, ih, url}]).
+   O conteúdo fica no Firestore (plano gratuito, sem Storage):
+     users/{uid}/fluxolab_anexos/{id}            nome, tipo, tamanho, miniatura e nº de partes
+     users/{uid}/fluxolab_anexos/{id}/partes/{i}  o arquivo em base64, em pedaços menores que 1 MB */
+const ATT_COL = 'fluxolab_anexos', MAX_FILE = 5 * 1024 * 1024, CHUNK = 700000;
+const attRef = id => db.collection('users').doc(user.uid).collection(ATT_COL).doc(id);
+const partRef = (id, i) => attRef(id).collection('partes').doc(String(i));
+const attMeta = new Map();   // id -> {thumb, missing} (null = carregando)
+const blobCache = new Map(); // id -> Blob do arquivo inteiro
+let rT; function renderSoon(){ cancelAnimationFrame(rT); rT = requestAnimationFrame(() => { gcache.clear(); render(); if ($('#attModal').classList.contains('open')) renderAttPanel(); }); }
+function thumbOf(id){
+  if (!attMeta.has(id)) loadThumb(id);
+  const m = attMeta.get(id); return m && m.thumb;
+}
+async function loadThumb(id){
+  attMeta.set(id, null); if (!user || !db) return;
+  try { const s = await attRef(id).get(); attMeta.set(id, s.exists ? {thumb: s.data().thumb || ''} : {thumb: '', missing: true}); }
+  catch (e) { console.warn('Miniatura não carregada', e); return; }
+  renderSoon();
+}
+const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function loadImg(file){
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Imagem inválida')); }; im.src = u; });
+}
+function toJpeg(im, max, q){
+  const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
+  const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
+async function uploadAtt(id, meta, b64){
+  const parts = Math.max(1, Math.ceil(b64.length / CHUNK));
+  for (let i = 0; i < parts; i++) await partRef(id, i).set({d: b64.slice(i * CHUNK, (i + 1) * CHUNK)});
+  await attRef(id).set(Object.assign({}, meta, {parts, created: Date.now()})); // por último: se existe, está completo
+}
+async function fetchAtt(id){
+  if (blobCache.has(id)) return blobCache.get(id);
+  const s = await attRef(id).get(); if (!s.exists) throw new Error('Este anexo foi apagado.');
+  const m = s.data(), ps = await Promise.all(Array.from({length: m.parts || 1}, (_, i) => partRef(id, i).get()));
+  const bin = atob(ps.map(p => (p.data() || {}).d || '').join('')), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const blob = new Blob([u8], {type: m.mime || 'application/octet-stream'}); blobCache.set(id, blob); return blob;
+}
+async function deleteAttData(id){
+  const s = await attRef(id).get(), n = s.exists ? (s.data().parts || 1) : 8, b = db.batch();
+  for (let i = 0; i < n; i++) b.delete(partRef(id, i));
+  b.delete(attRef(id)); await b.commit(); attMeta.delete(id); blobCache.delete(id);
+}
+// um anexo pode estar em mais de um lugar (caixa copiada, modelo); só apaga quando ninguém mais usa
+function attUsed(id){
+  const has = ns => (ns || []).some(n => (n.att || []).some(a => a.id === id));
+  return Object.values(store.docs).some(d => has(d.nodes)) || Object.values(store.templates).some(t => has(t.nodes));
+}
+const attIds = ns => (ns || []).flatMap(n => (n.att || []).filter(a => a.k !== 'link').map(a => a.id));
+async function gcAtts(ids){ for (const id of new Set(ids)) if (!attUsed(id)) try { await deleteAttData(id); } catch (e) { console.warn('Anexo não apagado', e); } }
+// ao entrar: carrega as miniaturas e apaga anexos que ficaram sem caixa há mais de um dia
+async function syncAtts(){
+  if (!user || !db || !loaded) return;
+  try {
+    const snap = await db.collection('users').doc(user.uid).collection(ATT_COL).get(), old = [];
+    snap.forEach(d => { const m = d.data() || {}; attMeta.set(d.id, {thumb: m.thumb || ''}); if (Date.now() - (m.created || 0) > 864e5) old.push(d.id); });
+    if (snap.size) renderSoon();
+    if (Object.keys(store.docs).length) await gcAtts(old);
+  } catch (e) { console.warn('Anexos não sincronizados', e); }
+}
+
+let attNode = null; // id da caixa cujo painel está aberto
+const attBusy = t => { const b = $('#attBusy'); b.textContent = t || ''; b.style.display = t ? 'block' : 'none'; };
+async function addFiles(files, nodeId){
+  const d0 = doc; files = [...files]; if (!files.length || !d0) return;
+  if (!user || !db) { toast('Entre na conta para anexar arquivos'); return; }
+  let ok = 0;
+  for (const f of files) {
+    const isImg = /^image\/(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.type);
+    if (!isImg && f.size > MAX_FILE) { toast(`“${f.name}” tem ${fmtSize(f.size)}: o limite é 5 MB`); continue; }
+    attBusy(`Enviando “${f.name}”…`); setSync(`Enviando anexo “${f.name}”…`);
+    try {
+      const id = uid(); let a, meta, b64;
+      if (isImg) {
+        const im = await loadImg(f), thumb = toJpeg(im, 480, .78);
+        let full = toJpeg(im, 2000, .85); if (full.length > 3e6) full = toJpeg(im, 1500, .78);
+        b64 = full.split(',')[1];
+        a = {id, k: 'img', name: f.name, size: Math.round(b64.length * .75), iw: im.naturalWidth, ih: im.naturalHeight};
+        meta = {k: 'img', name: f.name, mime: 'image/jpeg', size: a.size, thumb};
+        attMeta.set(id, {thumb});
+      } else {
+        b64 = await fileB64(f);
+        a = {id, k: 'file', name: f.name, size: f.size, mime: f.type || ''};
+        meta = {k: 'file', name: f.name, mime: f.type || 'application/octet-stream', size: f.size};
+      }
+      await uploadAtt(id, meta, b64);
+      const n = d0.nodes.find(x => x.id === nodeId); if (!n) continue;
+      if (d0 === doc) snapshot();
+      n.att = [...(n.att || []), a]; if (a.k === 'img' && !coverOf(n)) n.cover = id;
+      d0.updated = Date.now(); ok++;
+      if (d0 === doc) render(); persistSoon(); sidebarSoon(); renderAttPanel();
+    } catch (e) {
+      console.error(e); toast(`Não foi possível enviar “${f.name}”` + (e && e.code === 'permission-denied' ? ' (permissão negada)' : ''));
+    }
+  }
+  attBusy(''); if (ok) toast(ok === 1 ? 'Anexo salvo ✓' : `${ok} anexos salvos ✓`);
+}
+function openAtt(id){ attNode = id; renderAttPanel(); $('#attModal').classList.add('open'); }
+function renderAttPanel(){
+  const n = doc && attNode && nodeById(attNode), L = $('#attList');
+  if (!n) { $('#attModal').classList.remove('open'); return; }
+  $('#attFor').textContent = 'Caixa: ' + ((n.text || '').trim().replace(/\s+/g, ' ').slice(0, 80) || '(sem texto)');
+  const list = n.att || [];
+  L.innerHTML = list.length ? list.map(a => {
+    const t = a.k === 'img' ? thumbOf(a.id) : null;
+    const icon = a.k === 'img' ? (t ? `<img src="${t}" alt="">` : '🖼') : a.k === 'link' ? '🔗' : /pdf/i.test(a.mime || a.name) ? '📕' : /sheet|excel|\.xlsx?$|\.csv$/i.test(a.mime + a.name) ? '📗' : /word|\.docx?$/i.test(a.mime + a.name) ? '📘' : '📄';
+    const metaTxt = a.k === 'link' ? esc(a.url) : a.k === 'img' ? `Imagem · ${a.iw}×${a.ih} · ${fmtSize(a.size || 0)}` : `Arquivo · ${fmtSize(a.size || 0)}`;
+    const acts = a.k === 'link' ? `<button data-aa="open">Abrir ↗</button>`
+      : a.k === 'img' ? `<button data-aa="view">👁 Ver</button><button data-aa="cover" class="${n.cover === a.id ? 'on' : ''}" title="Mostrar esta imagem dentro da caixa">${n.cover === a.id ? '☑' : '☐'} Na caixa</button><button data-aa="down">⭳</button>`
+      : `<button data-aa="open">Abrir ↗</button><button data-aa="down">⭳ Baixar</button>`;
+    return `<div class="arow" data-aid="${a.id}"><div class="aic" data-aa="${a.k === 'img' ? 'view' : 'open'}">${icon}</div>
+      <div class="ainfo"><div class="aname" title="${esc(a.name)}">${esc(a.name)}</div><div class="ameta">${metaTxt}</div></div>
+      <div class="aact">${acts}<button data-aa="ren" title="Renomear">✎</button><button data-aa="del" title="Remover anexo">🗑</button></div></div>`;
+  }).join('') : '<div class="empty">Nenhum anexo nesta caixa ainda.</div>';
+}
+async function openFile(a){
+  const w = window.open('', '_blank'); // abre já, no clique, para o navegador não bloquear
+  try {
+    attBusy(`Abrindo “${a.name}”…`); const blob = await fetchAtt(a.id); attBusy('');
+    const url = URL.createObjectURL(blob);
+    if (w && /^(application\/pdf|image\/|text\/|video\/|audio\/)/.test(blob.type)) w.location.href = url;
+    else { if (w) w.close(); download(a.name, blob); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { attBusy(''); if (w) w.close(); toast(e.message || 'Não foi possível abrir o anexo'); }
+}
+async function downloadAtt(a){
+  try { attBusy(`Baixando “${a.name}”…`); const blob = await fetchAtt(a.id); attBusy('');
+    download(a.k === 'img' ? a.name.replace(/\.[^.]+$/, '') + '.jpg' : a.name, blob); }
+  catch (e) { attBusy(''); toast(e.message || 'Não foi possível baixar o anexo'); }
+}
+let lbAtt = null;
+async function viewImage(a){
+  lbAtt = a; const img = $('#lbImg'); img.src = thumbOf(a.id) || ''; $('#lbName').textContent = a.name;
+  $('#lightbox').classList.add('open');
+  try { const blob = await fetchAtt(a.id); if (lbAtt === a) img.src = URL.createObjectURL(blob); } catch (e) { toast(e.message || 'Não foi possível carregar a imagem'); }
+}
+$('#lbDown').onclick = () => lbAtt && downloadAtt(lbAtt);
+$('#lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') $('#lightbox').classList.remove('open'); });
+$('#attList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-aa]'), row = e.target.closest('[data-aid]'); if (!b || !row) return;
+  const n = nodeById(attNode); if (!n) return;
+  const a = (n.att || []).find(x => x.id === row.dataset.aid); if (!a) return;
+  const act = b.dataset.aa;
+  if (act === 'view') viewImage(a);
+  else if (act === 'open') a.k === 'link' ? window.open(a.url, '_blank', 'noopener') : openFile(a);
+  else if (act === 'down') downloadAtt(a);
+  else if (act === 'cover') { snapshot(); if (n.cover === a.id) delete n.cover; else n.cover = a.id; render(); save(); renderAttPanel(); }
+  else if (act === 'ren') {
+    const v = await dialog({title: 'Renomear anexo', input: a.name, ok: 'Renomear'});
+    if (v != null && v.trim()) { snapshot(); a.name = v.trim(); render(); save(); renderAttPanel(); }
+  } else if (act === 'del') {
+    if (!await dialog({title: 'Remover anexo', msg: `Remover “${a.name}” desta caixa?` + (a.k === 'link' ? '' : ' Se ele não estiver em nenhuma outra caixa ou modelo, o arquivo é apagado da sua conta.'), ok: 'Remover', danger: true})) return;
+    snapshot(); n.att = n.att.filter(x => x !== a); if (!n.att.length) delete n.att; if (n.cover === a.id) delete n.cover;
+    render(); save(); renderAttPanel();
+    if (a.k !== 'link') gcAtts([a.id]);
+  }
+});
+$('#attAddFile').onclick = () => $('#attIn').click();
+$('#attIn').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (attNode) addFiles(fs, attNode); };
+$('#attAddLink').onclick = async () => {
+  const n = nodeById(attNode); if (!n) return;
+  let url = await dialog({title: 'Adicionar link', msg: 'Cole o endereço (site, pasta do Drive, vídeo, documento…).', input: '', ok: 'Adicionar'});
+  if (url == null || !(url = url.trim())) return;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+  let host; try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; host = u.hostname.replace(/^www\./, ''); } catch (_) { toast('Endereço inválido'); return; }
+  snapshot(); n.att = [...(n.att || []), {id: uid(), k: 'link', url, name: host}]; render(); save(); renderAttPanel();
+};
+$('#btnAtt').onclick = () => { if (sel.size === 1) openAtt([...sel][0]); };
+// colar imagem (Ctrl+V): vai para a caixa selecionada ou vira uma caixa nova
+document.addEventListener('paste', e => {
+  if (!doc || (e.target.matches && e.target.matches('input,textarea,[contenteditable]'))) return;
+  if ($$('.modal.open').some(m => m.id !== 'attModal')) return;
+  const files = [...(e.clipboardData ? e.clipboardData.files : [])];
+  if (!files.length) { if (!$$('.modal.open').length) paste(); return; }
+  e.preventDefault();
+  if ($('#attModal').classList.contains('open')) return addFiles(files, attNode);
+  attachHere(files, sel.size === 1 ? [...sel][0] : null, null);
+});
+function attachHere(files, nodeId, pt){
+  if (!nodeId) { // caixa nova com a imagem / o nome do arquivo
+    if (!pt) { const r = svg.getBoundingClientRect(), v = doc.view; pt = {x: (r.width/2 - v.x) / v.k, y: (r.height/2 - v.y) / v.k}; }
+    const img = files.some(f => /^image\//.test(f.type));
+    const n = {id: uid(), text: img ? '' : files.map(f => f.name.replace(/\.[^.]+$/, '')).join(', '), x: Math.round(pt.x), y: Math.round(pt.y), shape: 'rect', color: 'gray'};
+    snapshot(); doc.nodes.push(n); sel = new Set([n.id]); selEdge = null; render(); save(); nodeId = n.id;
+  }
+  addFiles(files, nodeId);
+}
+// arrastar arquivos do computador até uma caixa (ou para o fundo: cria caixa nova)
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragenter', e => { if (!hasFiles(e) || !doc) return; dragDepth++; stage.classList.add('dropping'); });
+document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; stage.classList.remove('dropping'); } });
+document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; stage.classList.remove('dropping');
+  const files = [...e.dataTransfer.files]; if (!files.length || !doc) return;
+  if ($('#attModal').classList.contains('open')) return addFiles(files, attNode);
+  if (!stage.contains(e.target)) return;
+  const nEl = e.target.closest && e.target.closest('[data-node]');
+  attachHere(files, nEl ? nEl.dataset.node : null, toWorld(e));
+});
+
 /* ================= diálogo ================= */
 function dialog(o){
   return new Promise(res => {
@@ -1391,8 +1682,12 @@ function dialog(o){
   });
 }
 $$('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
-$$('#newModal,#helpModal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('#newModal.open,#helpModal.open').forEach(m => m.classList.remove('open')); });
+$$('#newModal,#helpModal,#attModal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('#dlg').classList.contains('open') || (e.target.closest && e.target.closest('#dlg'))) return;
+  if ($('#lightbox').classList.contains('open')) { $('#lightbox').classList.remove('open'); return; }
+  $$('#newModal.open,#helpModal.open,#attModal.open').forEach(m => m.classList.remove('open'));
+});
 
 /* ================= barra lateral ================= */
 const folders = () => [...new Set(Object.values(store.docs).map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1440,13 +1735,13 @@ $('#list').addEventListener('click', async e => {
     else if (a === 'dup') { const n = newDoc(d, d.name + ' (cópia)', d.folder); persist(); openDoc(n.id); toast('Duplicado ✓'); }
     else if (a === 'del') {
       if (!await dialog({title:'Excluir fluxograma', msg:`Excluir “${d.name}”? Esta ação não pode ser desfeita (exporte um backup antes se quiser guardar).`, ok:'Excluir', danger:true})) return;
-      delete store.docs[d.id]; persist();
+      delete store.docs[d.id]; persist(); gcAtts(attIds(d.nodes));
       if (doc && doc.id === d.id) { const rest = Object.values(store.docs).sort((a, b) => b.updated - a.updated); if (rest.length) openDoc(rest[0].id); else { const n = newDoc(BUILTIN[0].build(), 'Sem título'); openDoc(n.id); } }
       renderSidebar();
     }
   } else if (it.dataset.use) {
     const t = allTemplates().find(x => x.id === it.dataset.use); if (!t) return;
-    if (act && act.dataset.act === 'tdel') { if (await dialog({title:'Excluir modelo', msg:`Excluir o modelo “${t.name}”? Os fluxogramas criados a partir dele não são afetados.`, ok:'Excluir', danger:true})) { delete store.templates[t.id]; persist(); renderSidebar(); } return; }
+    if (act && act.dataset.act === 'tdel') { if (await dialog({title:'Excluir modelo', msg:`Excluir o modelo “${t.name}”? Os fluxogramas criados a partir dele não são afetados.`, ok:'Excluir', danger:true})) { const ns = store.templates[t.id].nodes; delete store.templates[t.id]; persist(); renderSidebar(); gcAtts(attIds(ns)); } return; }
     if (act && act.dataset.act === 'trename') { const v = await dialog({title:'Renomear modelo', input: t.name, ok:'Renomear'}); if (v != null && v.trim()) { store.templates[t.id].name = v.trim(); persist(); renderSidebar(); } return; }
     openNewModal(t.id);
   }
@@ -1557,6 +1852,7 @@ function startApp(){
 }
 function resetApp(){
   doc = null; store = {docs:{}, templates:{}, last:null}; loaded = false; saved.docs.clear(); saved.templates.clear();
+  attMeta.clear(); blobCache.clear(); attNode = null;
   sel = new Set(); selEdge = null; undo = []; redo = []; clip = null;
   layer.innerHTML = ''; $('#list').innerHTML = '';
   $$('.modal.open').forEach(m => m.classList.remove('open'));
@@ -1583,6 +1879,7 @@ function resetApp(){
     loginMsg('');
     startApp();
     await migrateLocal(); renderSidebar();
+    syncAtts();
   });
 })();
 </script>
