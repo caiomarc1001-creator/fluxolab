@@ -64,7 +64,8 @@ body.noside #side{display:none}
 .grp{display:inline-flex;align-items:center;gap:2px}
 .grp.disabled{opacity:.35;pointer-events:none}
 /* os botões de caixa e de linha ocupam o mesmo espaço: trocar entre eles não muda o tamanho da barra */
-.fmtslot{display:inline-grid}
+.fmtslot{display:inline-grid;max-width:100%}
+.fmtslot>.grp{flex-wrap:wrap;min-width:0}
 .fmtslot>.grp{grid-area:1/1}
 .fmtslot>.grp.hidden{visibility:hidden;pointer-events:none}
 .sw{width:20px;height:20px;border-radius:50%;border:2px solid;padding:0;margin:0 1px}
@@ -90,13 +91,39 @@ body.noside #side{display:none}
 .handle:hover circle{r:11}
 .edge{cursor:pointer}
 .edge:hover .vis{stroke:#5b6b8a}
-.edge.sel .vis{stroke:var(--accent);stroke-width:3px}
+.edge.sel .vis{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(47,111,237,.45))}
 #overlay{pointer-events:none}
-#editor{position:absolute;display:none;z-index:10;border:3px solid #f5a300;border-radius:8px;background:#fff8dc;resize:none;overflow:hidden;text-align:center;outline:none;padding:0 6px;font-family:inherit;color:var(--text);white-space:pre-wrap;caret-color:#d93f3f;animation:editPulse 1.4s ease-in-out infinite}
-#editor::placeholder{color:#b08a2e;font-style:italic}
+/* campo de edição: caixa amarela pulsando, desenhada em escala com o zoom */
+#edbox{position:absolute;display:none;z-index:10;transform-origin:0 0;align-items:center;justify-content:center;padding:6px 12px;border:3px solid #f5a300;border-radius:8px;background:#fff8dc;animation:editPulse 1.4s ease-in-out infinite;cursor:text}
+#editor{outline:none;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;min-width:6px;font-family:inherit;caret-color:#d93f3f}
+#editor:empty::before{content:attr(data-ph);color:#b08a2e;font-style:italic;font-weight:400}
 @keyframes editPulse{0%,100%{box-shadow:0 0 0 3px rgba(245,163,0,.25),0 6px 18px rgba(245,163,0,.25)}50%{box-shadow:0 0 0 7px rgba(245,163,0,.12),0 6px 18px rgba(245,163,0,.35)}}
-#editHint{position:absolute;display:none;z-index:11;transform:translate(-50%,-100%);background:#1f2633;color:#fff;font-size:12px;padding:5px 10px;border-radius:7px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
-#editHint::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1f2633}
+/* barra de formatação que aparece sobre a caixa em edição */
+#richbar{position:absolute;display:none;z-index:12;transform:translate(-50%,-100%);background:#1f2633;color:#fff;border-radius:9px;padding:4px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94%;box-shadow:0 6px 18px rgba(0,0,0,.22);user-select:none}
+#richbar.below{transform:translate(-50%,0)}
+#richbar .fmt{display:inline-flex;align-items:center;flex-wrap:wrap}
+#richbar.plain .fmt{display:none}
+#richbar button{background:none;border:0;color:#fff;min-width:30px;height:30px;border-radius:6px;font-size:15px;padding:0 4px}
+#richbar button:hover{background:rgba(255,255,255,.16)}
+#richbar button small{font-size:11px}
+#richbar .rsw{min-width:20px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.7);margin:0 2px;padding:0}
+#richbar .rsep{width:1px;height:20px;background:rgba(255,255,255,.25);margin:0 4px}
+#richbar .rhint{font-size:11.5px;opacity:.8;padding:2px 8px;white-space:nowrap}
+/* só texto (sem caixa) */
+.node.textonly .shape{filter:none!important}
+.node.textonly:hover .shape{stroke:#b9c3d6;stroke-width:1.2px;stroke-dasharray:5 4}
+.node.textonly.sel .shape{stroke:var(--accent);stroke-width:1.5px;stroke-dasharray:6 4}
+/* linhas e alças */
+.edge.sel .head{stroke:var(--accent)}
+.edge.sel .head:not(.open){fill:var(--accent)}
+.bendh{cursor:move}
+.resizeh{cursor:nwse-resize}
+.menu.left{left:0;right:auto}
+.swmenu.open{display:grid;grid-template-columns:repeat(6,30px);gap:6px;min-width:0;padding:10px}
+.swmenu .tsw{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid #e2e5ea}
+.swmenu .tsw:hover{transform:scale(1.1);background:inherit}
+.swmenu .reset{grid-column:1/-1;justify-content:center;border:1px solid var(--line)}
+.acolor{font-weight:700;border-bottom:3px solid #d93f3f;line-height:1}
 #zoombar{position:absolute;right:14px;bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;box-shadow:0 4px 14px rgba(20,30,50,.08);z-index:5}
 #zoombar button{border:0;background:none;width:34px;height:34px;font-size:16px}
 #zoombar button:hover{background:#f1f3f6}
@@ -192,15 +219,41 @@ body:not(.authed) #app{visibility:hidden}
         <button class="tb" data-shape="ellipse" title="Elipse"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.5" ry="7"/></svg></button>
         <button class="tb" data-shape="para" title="Entrada / Dados"><svg viewBox="0 0 24 24"><path d="M6 6H22L18 18H2Z"/></svg></button>
         <button class="tb" data-shape="note" title="Nota"><svg viewBox="0 0 24 24"><path d="M4 4H16L20 8V20H4Z M16 4V8H20"/></svg></button>
+        <button class="tb" data-shape="text" title="Só texto: some a caixa, ficam só as palavras e as linhas"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2" stroke-dasharray="2.5 2.5" stroke-width="1.2"/><path d="M8 9H16M12 9V16" stroke-width="2.2"/></svg></button>
         <span class="sep"></span>
         <span id="swatches" class="grp"></span>
         <span class="sep"></span>
+        <div class="mwrap"><button class="tb" data-menu="mFont" title="Tamanho da letra da caixa inteira (para palavras soltas, dê duplo clique e selecione)"><span style="font-size:12px">A</span><span style="font-size:17px">A</span> ▾</button>
+          <div class="menu left" id="mFont"></div></div>
+        <div class="mwrap"><button class="tb" data-menu="mTColor" title="Cor da letra da caixa inteira"><span class="acolor">A</span> ▾</button>
+          <div class="menu left swmenu" id="mTColor"></div></div>
         <button class="tb" id="btnBold" title="Negrito (Ctrl+B)"><b>B</b></button>
+        <button class="tb" id="btnItalic" title="Itálico (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
+        <button class="tb" id="btnUnder" title="Sublinhado (Ctrl+U)"><u>U</u></button>
+        <span class="sep"></span>
+        <button class="tb" id="btnAuto" title="Ligado: a caixa cresce e diminui com o texto. Para um tamanho fixo, arraste o quadradinho no canto da caixa.">⤡ Tamanho auto</button>
         <button class="tb" id="btnDel" title="Excluir (Delete)">🗑</button>
       </div>
       <div class="grp hidden" id="fmtEdge">
-        <button class="tb" id="btnEdgeLabel" title="Escrever texto na linha (duplo clique na linha)">✎ Texto da linha</button>
-        <button class="tb" id="btnEdgeFlip" title="Inverter direção da seta">⇄ Inverter</button>
+        <button class="tb" data-dir="end" title="Seta no fim">⟶</button>
+        <button class="tb" data-dir="start" title="Seta no início">⟵</button>
+        <button class="tb" data-dir="both" title="Seta nas duas pontas">⟷</button>
+        <button class="tb" data-dir="none" title="Sem seta">—</button>
+        <div class="mwrap"><button class="tb" data-menu="mHead" title="Tipo de ponta da seta">▶ Ponta ▾</button>
+          <div class="menu left" id="mHead">
+            <button data-head="triangle">▶ Triângulo</button><button data-head="open">〉 Aberta</button>
+            <button data-head="circle">● Círculo</button><button data-head="diamond">◆ Losango</button>
+          </div></div>
+        <div class="mwrap"><button class="tb" data-menu="mStroke" title="Traço e espessura da linha">┅ Traço ▾</button>
+          <div class="menu left" id="mStroke">
+            <button data-dash="solid">━━━ Contínua</button><button data-dash="dashed">━ ━ ━ Tracejada</button><button data-dash="dotted">• • • • Pontilhada</button>
+            <hr><button data-ew="1">Fina</button><button data-ew="2">Normal</button><button data-ew="3">Grossa</button><button data-ew="5">Extra grossa</button>
+          </div></div>
+        <span id="edgeSwatches" class="grp"></span>
+        <span class="sep"></span>
+        <button class="tb" id="btnEdgeStraight" title="Tira a curva feita à mão (para curvar, arraste a bolinha no meio da linha)">⟲ Endireitar</button>
+        <button class="tb" id="btnEdgeLabel" title="Escrever texto na linha (duplo clique na linha)">✎ Texto</button>
+        <button class="tb" id="btnEdgeFlip" title="Inverter o sentido da linha">⇄ Inverter</button>
         <button class="tb" id="btnEdgeDel" title="Excluir linha (Delete)">🗑</button>
       </div>
       </div>
@@ -234,8 +287,22 @@ body:not(.authed) #app{visibility:hidden}
         <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a93a6"/></marker></defs>
         <g id="vp"><g id="layer"></g><g id="overlay"></g></g>
       </svg>
-      <textarea id="editor" spellcheck="false"></textarea>
-      <div id="editHint">✎ Digite agora · <b>Enter</b> salva · <b>Esc</b> cancela</div>
+      <div id="edbox"><div id="editor" contenteditable="true" spellcheck="false"></div></div>
+      <div id="richbar">
+        <span class="fmt">
+          <button data-rc="bold" title="Negrito (Ctrl+B)"><b>B</b></button>
+          <button data-rc="italic" title="Itálico (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
+          <button data-rc="underline" title="Sublinhado (Ctrl+U)"><u>U</u></button>
+          <span class="rsep"></span>
+          <button data-rs="-1" title="Letra menor">A<small>−</small></button>
+          <button data-rs="1" title="Letra maior">A<small>+</small></button>
+          <span class="rsep"></span>
+          <span id="rbColors" class="fmt"></span>
+          <button data-rc="removeFormat" title="Limpar a formatação do trecho">⌫</button>
+          <span class="rsep"></span>
+        </span>
+        <span class="rhint" id="rbHint"></span>
+      </div>
       <div id="emptyHint"><div><b>Fluxograma vazio</b><br>Dê um duplo clique no fundo ou pressione <kbd>Tab</kbd> para criar o primeiro tópico.</div></div>
       <div id="zoombar">
         <button id="zOut" title="Diminuir zoom (Ctrl −)">−</button>
@@ -285,6 +352,11 @@ body:not(.authed) #app{visibility:hidden}
       <kbd>Shift+arrastar</kbd><span>Selecionar vários por área</span>
       <kbd>Arrastar o fundo</kbd><span>Mover a tela · roda do mouse: zoom</span>
       <kbd>⊕ do nó</kbd><span>Clique: cria subtópico · Arraste até outro nó: conecta · Arraste ao vazio: cria nó conectado</span>
+      <kbd>Palavras soltas</kbd><span>Durante a edição, selecione as palavras e use a barrinha amarela: negrito, itálico, sublinhado, tamanho e cor</span>
+      <kbd>Ctrl+B / I / U</kbd><span>Negrito, itálico e sublinhado (na edição: só o trecho selecionado; fora dela: a caixa inteira)</span>
+      <kbd>Forma “T”</kbd><span>Só o texto, sem caixa, mantendo as linhas</span>
+      <kbd>□ no canto</kbd><span>Arraste para mudar o tamanho da caixa · “Tamanho auto” volta a acompanhar o texto</span>
+      <kbd>● na linha</kbd><span>Arraste a bolinha no meio da linha selecionada para curvá-la · “Endireitar” desfaz a curva</span>
     </div>
     <div class="btns"><button class="primary" data-close>Entendi</button></div>
   </div>
@@ -412,21 +484,70 @@ function wrap(text, font, maxw){
   }
   return out.length ? out : [''];
 }
+/* ---------- texto com formatação por palavra ----------
+   n.text  = texto puro (busca, exportação)
+   n.rich  = [{t, s?, c?, b?, i?, u?}, ...] trechos com o que difere do padrão da caixa
+   padrão da caixa: n.fs (tamanho), n.tc (cor), n.bold, n.italic, n.underline */
+function nodeBase(n){
+  const c = colorOf(n.color);
+  return {s: n.fs || 14, c: n.tc || (n.shape === 'text' ? '#1f2633' : (c.text || '#1f2633')), b: n.bold ? 1 : 0, i: n.italic ? 1 : 0, u: n.underline ? 1 : 0};
+}
+const runStyle = (base, r) => ({s: r.s ?? base.s, c: r.c ?? base.c, b: 'b' in r ? r.b : base.b, i: 'i' in r ? r.i : base.i, u: 'u' in r ? r.u : base.u});
+const fontOf = st => `${st.i ? 'italic ' : ''}${st.b ? '600 ' : ''}${st.s}px ${FONTFAM}`;
+const runsOf = n => (n.rich && n.rich.length) ? n.rich : [{t: n.text || ''}];
+function layoutText(runs, base, maxw){
+  const lines = []; let cur = {toks: [], w: 0, max: 0};
+  const pushLine = () => {
+    while (cur.toks.length && /^ +$/.test(cur.toks[cur.toks.length-1].t)) cur.w -= cur.toks.pop().w;
+    if (!cur.max) cur.max = base.s; cur.h = cur.max * 1.3; lines.push(cur); cur = {toks: [], w: 0, max: 0};
+  };
+  const add = (t, st, w) => { const last = cur.toks[cur.toks.length-1];
+    if (last && last.st === st) { last.t += t; last.w += w; } else cur.toks.push({t, st, w});
+    cur.w += w; cur.max = Math.max(cur.max, st.s); };
+  for (const r of runs) {
+    const st = runStyle(base, r); mctx.font = fontOf(st);
+    for (const part of String(r.t ?? '').split(/(\n| +)/)) {
+      if (!part) continue;
+      if (part === '\n') { pushLine(); continue; }
+      if (/^ +$/.test(part)) { if (cur.toks.length) add(part, st, mctx.measureText(part).width); continue; }
+      let word = part, w = mctx.measureText(word).width;
+      if (cur.w + w > maxw && cur.toks.length) pushLine();
+      while (w > maxw && word.length > 1) { // palavra maior que a caixa: quebra no meio
+        let i = word.length; while (i > 1 && mctx.measureText(word.slice(0, i)).width > maxw) i--;
+        add(word.slice(0, i), st, mctx.measureText(word.slice(0, i)).width); pushLine();
+        word = word.slice(i); w = mctx.measureText(word).width;
+      }
+      add(word, st, w);
+    }
+  }
+  pushLine();
+  let tw = 0, th = 0; for (const L of lines) { tw = Math.max(tw, L.w); th += L.h; }
+  return {lines, tw, th};
+}
+// largura útil para o texto dentro de cada forma, dado o tamanho da caixa
+function innerW(shape, w){
+  switch (shape) { case 'diamond': return w * 0.55; case 'ellipse': return w * 0.72; case 'para': return w - 46; case 'text': return w - 10; default: return w - 26; }
+}
+const isFixed = n => n.fw > 0 && n.fh > 0;
 const gcache = new Map();
 function geom(n){
-  const key = n.shape + '|' + (n.bold?1:0) + '|' + n.text;
+  const key = JSON.stringify([n.shape, n.text, n.rich, n.fs, n.tc, n.color, n.bold, n.italic, n.underline, n.fw, n.fh]);
   let g = gcache.get(key); if (g) return g;
-  const font = (n.bold ? '600 ' : '') + '14px ' + FONTFAM;
-  const lines = wrap(n.text, font, MAXW); mctx.font = font;
-  let tw = 0; for (const l of lines) tw = Math.max(tw, mctx.measureText(l).width);
-  const th = lines.length * LH;
-  let w = Math.max(tw + 30, 90), h = Math.max(th + 20, 42);
-  if (n.shape === 'diamond') { w = Math.max(tw * 1.7 + 44, 120); h = Math.max(th * 1.9 + 34, 74); }
-  else if (n.shape === 'ellipse') { w = Math.max(tw * 1.35 + 36, 100); h = Math.max(th * 1.5 + 26, 52); }
-  else if (n.shape === 'para') { w += 30; }
-  else if (n.shape === 'round') { w += 14; }
-  else if (n.shape === 'note') { w = Math.max(w, 120); h = Math.max(h + 8, 62); }
-  g = {w: Math.round(w), h: Math.round(h), lines};
+  const base = nodeBase(n), fixed = isFixed(n);
+  const maxw = fixed ? Math.max(16, innerW(n.shape, n.fw)) : Math.max(MAXW, base.s * 10);
+  const L = layoutText(runsOf(n), base, maxw), tw = L.tw, th = L.th;
+  let w, h;
+  if (fixed) { w = n.fw; h = n.fh; }
+  else {
+    w = Math.max(tw + 30, 90); h = Math.max(th + 20, 42);
+    if (n.shape === 'diamond') { w = Math.max(tw * 1.7 + 44, 120); h = Math.max(th * 1.9 + 34, 74); }
+    else if (n.shape === 'ellipse') { w = Math.max(tw * 1.35 + 36, 100); h = Math.max(th * 1.5 + 26, 52); }
+    else if (n.shape === 'para') { w += 30; }
+    else if (n.shape === 'round') { w += 14; }
+    else if (n.shape === 'note') { w = Math.max(w, 120); h = Math.max(h + 8, 62); }
+    else if (n.shape === 'text') { w = Math.max(tw + 14, 30); h = Math.max(th + 8, 24); }
+  }
+  g = {w: Math.round(w), h: Math.round(h), lines: L.lines, tw, th, base};
   if (gcache.size > 3000) gcache.clear();
   gcache.set(key, g); return g;
 }
@@ -440,6 +561,7 @@ function shapeSvg(shape, g, c){
     case 'ellipse': return `<ellipse ${a} rx="${hw}" ry="${hh}"/>`;
     case 'para':    return `<polygon ${a} points="${-hw+16},${-hh} ${hw},${-hh} ${hw-16},${hh} ${-hw},${hh}" stroke-linejoin="round"/>`;
     case 'note':    return `<path ${a} d="M${-hw},${-hh} H${hw-16} L${hw},${-hh+16} V${hh} H${-hw} Z" stroke-linejoin="round"/><path d="M${hw-16},${-hh} V${-hh+16} H${hw}" fill="none" stroke="${c.stroke}" stroke-width="1.5"/>`;
+    case 'text':    return `<rect class="shape" x="${-hw}" y="${-hh}" width="${g.w}" height="${g.h}" rx="6" fill="transparent" stroke="none"/>`; // só texto: área invisível para clicar
     default:        return `<rect ${a} x="${-hw}" y="${-hh}" width="${g.w}" height="${g.h}" rx="8"/>`;
   }
 }
@@ -448,51 +570,96 @@ function textSvg(lines, color, bold, size, lh){
   return `<text text-anchor="middle" dominant-baseline="central" font-size="${size}"${bold?' font-weight="600"':''} fill="${color}">` +
     lines.map((l,i) => `<tspan x="0" y="${(y0 + i*lh).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') + '</text>';
 }
+// texto da caixa: cada trecho com seu tamanho, cor, negrito, itálico e sublinhado
+function richSvg(g){
+  let y = -g.th / 2, out = '<text text-anchor="middle" style="white-space:pre">';
+  for (const L of g.lines) {
+    const base = y + (L.h - L.max) / 2 + L.max * 0.8; let first = true;
+    for (const tk of L.toks) {
+      const s = tk.st;
+      out += `<tspan${first ? ` x="0" y="${base.toFixed(1)}"` : ''} font-size="${s.s}"${s.b ? ' font-weight="600"' : ''}${s.i ? ' font-style="italic"' : ''}${s.u ? ' text-decoration="underline"' : ''} fill="${s.c}">${esc(tk.t)}</tspan>`;
+      first = false;
+    }
+    y += L.h;
+  }
+  return out + '</text>';
+}
 function anchors(a, b){
   const ga = geom(a), gb = geom(b), dx = b.x - a.x, dy = b.y - a.y;
   const horiz = Math.abs(dx) - (ga.w + gb.w) / 2 > Math.abs(dy) - (ga.h + gb.h) / 2;
   if (horiz) { const s = Math.sign(dx) || 1; return {h:true, s, x1:a.x + s*ga.w/2, y1:a.y, x2:b.x - s*gb.w/2, y2:b.y}; }
   const s = Math.sign(dy) || 1; return {h:false, s, x1:a.x, y1:a.y + s*ga.h/2, x2:b.x, y2:b.y - s*gb.h/2};
 }
-function edgePath(a, b, style){
-  const p = anchors(a, b); let d, mx, my;
-  if (style === 'straight') { d = `M${p.x1},${p.y1} L${p.x2},${p.y2}`; mx = (p.x1+p.x2)/2; my = (p.y1+p.y2)/2; }
-  else if (style === 'elbow') {
-    if (p.h) { const xm = (p.x1+p.x2)/2; d = `M${p.x1},${p.y1} H${xm} V${p.y2} H${p.x2}`; mx = xm; my = (p.y1+p.y2)/2; }
-    else { const ym = (p.y1+p.y2)/2; d = `M${p.x1},${p.y1} V${ym} H${p.x2} V${p.y2}`; mx = (p.x1+p.x2)/2; my = ym; }
+const unit = v => { const l = Math.hypot(v.x, v.y); return l > 1e-6 ? {x: v.x/l, y: v.y/l} : {x: 1, y: 0}; };
+// caminho da linha; e.bend = deslocamento {x,y} do ponto do meio (curva arrastada pelo usuário)
+function edgeGeom(a, b, e, style){
+  const p = anchors(a, b), bx = (e && e.bend && e.bend.x) || 0, by = (e && e.bend && e.bend.y) || 0;
+  let d, mx, my, t0, t1;
+  if (style === 'straight') {
+    const m0x = (p.x1+p.x2)/2, m0y = (p.y1+p.y2)/2;
+    if (bx || by) { mx = m0x + bx; my = m0y + by; const cx = 2*mx - m0x, cy = 2*my - m0y;
+      d = `M${p.x1},${p.y1} Q${cx},${cy} ${p.x2},${p.y2}`; t0 = {x: cx-p.x1, y: cy-p.y1}; t1 = {x: p.x2-cx, y: p.y2-cy}; }
+    else { mx = m0x; my = m0y; d = `M${p.x1},${p.y1} L${p.x2},${p.y2}`; t0 = t1 = {x: p.x2-p.x1, y: p.y2-p.y1}; }
+  } else if (style === 'elbow') {
+    if (p.h) { const xm = (p.x1+p.x2)/2 + bx; d = `M${p.x1},${p.y1} H${xm} V${p.y2} H${p.x2}`; mx = xm; my = (p.y1+p.y2)/2;
+      t0 = {x: (xm - p.x1) || p.s, y: 0}; t1 = {x: (p.x2 - xm) || p.s, y: 0}; }
+    else { const ym = (p.y1+p.y2)/2 + by; d = `M${p.x1},${p.y1} V${ym} H${p.x2} V${p.y2}`; mx = (p.x1+p.x2)/2; my = ym;
+      t0 = {x: 0, y: (ym - p.y1) || p.s}; t1 = {x: 0, y: (p.y2 - ym) || p.s}; }
   } else {
-    const k = Math.max(30, Math.abs(p.h ? p.x2-p.x1 : p.y2-p.y1) * 0.5);
-    const c1x = p.h ? p.x1 + p.s*k : p.x1, c1y = p.h ? p.y1 : p.y1 + p.s*k;
-    const c2x = p.h ? p.x2 - p.s*k : p.x2, c2y = p.h ? p.y2 : p.y2 - p.s*k;
+    const k = Math.max(30, Math.abs(p.h ? p.x2-p.x1 : p.y2-p.y1) * 0.5), ox = bx / 0.75, oy = by / 0.75;
+    const c1x = (p.h ? p.x1 + p.s*k : p.x1) + ox, c1y = (p.h ? p.y1 : p.y1 + p.s*k) + oy;
+    const c2x = (p.h ? p.x2 - p.s*k : p.x2) + ox, c2y = (p.h ? p.y2 : p.y2 - p.s*k) + oy;
     d = `M${p.x1},${p.y1} C${c1x},${c1y} ${c2x},${c2y} ${p.x2},${p.y2}`;
     mx = .125*p.x1 + .375*c1x + .375*c2x + .125*p.x2; my = .125*p.y1 + .375*c1y + .375*c2y + .125*p.y2;
+    t0 = {x: c1x - p.x1, y: c1y - p.y1}; t1 = {x: p.x2 - c2x, y: p.y2 - c2y};
   }
-  return {d, mx, my};
+  return {d, mx, my, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, t0: unit(t0), t1: unit(t1)};
 }
+// ponta de seta desenhada na ponta "tip", apontando no sentido u
+function headSvg(kind, tip, u, w, color){
+  const L = 9 + w * 2, W = L * 0.45, nx = -u.y, ny = u.x, bx = tip.x - u.x * L, by = tip.y - u.y * L, f = v => v.toFixed(1);
+  switch (kind) {
+    case 'open': return `<path class="head open" d="M${f(bx+nx*W)},${f(by+ny*W)} L${f(tip.x)},${f(tip.y)} L${f(bx-nx*W)},${f(by-ny*W)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'circle': { const r = 3 + w; return `<circle class="head" cx="${f(tip.x - u.x*r)}" cy="${f(tip.y - u.y*r)}" r="${r}" fill="${color}" stroke="${color}"/>`; }
+    case 'diamond': { const mx = tip.x - u.x*L*0.55, my = tip.y - u.y*L*0.55;
+      return `<polygon class="head" points="${f(tip.x)},${f(tip.y)} ${f(mx+nx*W*0.8)},${f(my+ny*W*0.8)} ${f(tip.x - u.x*L*1.1)},${f(tip.y - u.y*L*1.1)} ${f(mx-nx*W*0.8)},${f(my-ny*W*0.8)}" fill="${color}" stroke="${color}" stroke-linejoin="round"/>`; }
+    default: return `<polygon class="head" points="${f(tip.x)},${f(tip.y)} ${f(bx+nx*W)},${f(by+ny*W)} ${f(bx-nx*W)},${f(by-ny*W)}" fill="${color}" stroke="${color}" stroke-linejoin="round"/>`;
+  }
+}
+const EDGE_GRAY = '#8a93a6';
+const edgeDir = (e, st) => e.dir || (st.arrows !== false ? 'end' : 'none');
+const DASH = {dashed: w => `${w*4} ${w*3}`, dotted: w => `0.1 ${w*3}`};
 const LFONT = '12px ' + FONTFAM;
 function content(d, o = {}){
   const byId = new Map(d.nodes.map(n => [n.id, n])); const st = d.settings || {};
   let E = '', N = '';
+  const hs = 1 / Math.min(1, Math.max(o.k || 1, 0.45)); // alças maiores com zoom baixo, para dar para pegar
   for (const e of d.edges) {
     const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b) continue;
-    const p = edgePath(a, b, st.edgeStyle);
-    E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="14"/>` +
-         `<path class="vis" d="${p.d}" fill="none" stroke="#8a93a6" stroke-width="2"${st.arrows !== false ? ' marker-end="url(#arr)"' : ''}/>`;
+    const p = edgeGeom(a, b, e, st.edgeStyle), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
+    const dash = DASH[e.dash] ? ` stroke-dasharray="${DASH[e.dash](w)}" stroke-linecap="round"` : '';
+    E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
+         `<path class="vis" d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}"${dash}/>`;
+    if (dir === 'end' || dir === 'both') E += headSvg(head, {x: p.x2, y: p.y2}, p.t1, w, col);
+    if (dir === 'start' || dir === 'both') E += headSvg(head, {x: p.x1, y: p.y1}, {x: -p.t0.x, y: -p.t0.y}, w, col);
     if (e.label && !(o.editingEdge === e.id)) {
       const ls = wrap(e.label, LFONT, 150); mctx.font = LFONT;
-      const w = Math.max(...ls.map(l => mctx.measureText(l).width)) + 14, h = ls.length * 15 + 8;
-      E += `<g transform="translate(${p.mx},${p.my})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="5" fill="#ffffff" stroke="#e2e5ea"/>${textSvg(ls, '#4a5368', false, 12, 15)}</g>`;
+      const lw = Math.max(...ls.map(l => mctx.measureText(l).width)) + 14, lh = ls.length * 15 + 8;
+      E += `<g transform="translate(${p.mx},${p.my})"><rect x="${-lw/2}" y="${-lh/2}" width="${lw}" height="${lh}" rx="5" fill="#ffffff" stroke="#e2e5ea"/>${textSvg(ls, '#4a5368', false, 12, 15)}</g>`;
     }
+    if (o.selEdge === e.id && !o.editingEdge)
+      E += `<g class="bendh" data-bend="${e.id}" transform="translate(${p.mx},${p.my}) scale(${hs})"><circle r="7" fill="#ffffff" stroke="#2f6fed" stroke-width="2.5"/><circle r="2.5" fill="#2f6fed"/><title>Arraste para curvar a linha · duplo clique: escrever texto</title></g>`;
     E += '</g>';
   }
   for (const n of d.nodes) {
     const g = geom(n), c = colorOf(n.color), sel = o.sel && o.sel.has(n.id);
-    N += `<g class="node${sel ? ' sel' : ''}" data-node="${n.id}" transform="translate(${n.x},${n.y})">${shapeSvg(n.shape, g, c)}`;
-    if (o.editing !== n.id) N += textSvg(g.lines, c.text || '#1f2633', n.bold, 14, LH);
+    N += `<g class="node${sel ? ' sel' : ''}${n.shape === 'text' ? ' textonly' : ''}" data-node="${n.id}" transform="translate(${n.x},${n.y})">${shapeSvg(n.shape, g, c)}`;
+    if (o.editing !== n.id) N += richSvg(g);
     if (o.handle === n.id) {
       const dir = childDir(n);
-      const hx = dir.h ? dir.s * (g.w/2 + 16) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + 16);
-      N += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy})"><circle r="9" fill="#2f6fed"/><path d="M-4,0H4M0,-4V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><title>Clique: novo subtópico · Arraste: conectar</title></g>`;
+      const hx = dir.h ? dir.s * (g.w/2 + 16*hs) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + 16*hs);
+      N += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy}) scale(${hs})"><circle r="9" fill="#2f6fed"/><path d="M-4,0H4M0,-4V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><title>Clique: novo subtópico · Arraste: conectar</title></g>`;
+      N += `<g class="resizeh" data-resize="${n.id}" transform="translate(${g.w/2},${g.h/2}) scale(${hs})"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#ffffff" stroke="#2f6fed" stroke-width="2"/><title>Arraste para mudar o tamanho da caixa</title></g>`;
     }
     N += '</g>';
   }
@@ -602,7 +769,7 @@ BUILTIN.forEach(t => { Object.defineProperty(t, 'preview', {get(){ return this._
 
 /* ================= estado do editor ================= */
 let doc = null, sel = new Set(), selEdge = null, undo = [], redo = [], editing = null, drag = null, clip = null, tab = 'docs', last = {};
-const svg = $('#canvas'), vp = $('#vp'), layer = $('#layer'), overlay = $('#overlay'), stage = $('#stage'), ta = $('#editor');
+const svg = $('#canvas'), vp = $('#vp'), layer = $('#layer'), overlay = $('#overlay'), stage = $('#stage');
 const nodeById = id => doc.nodes.find(n => n.id === id);
 const selNodes = () => doc.nodes.filter(n => sel.has(n.id));
 const defaults = s => Object.assign({edgeStyle:'curve', arrows:true, layout:'h'}, s || {});
@@ -646,11 +813,11 @@ function fitView(){
   const b = bounds(doc), r = svg.getBoundingClientRect(), W = r.width || 900, H = r.height || 600, pad = 60;
   let k = Math.min((W - pad*2) / b.w, (H - pad*2) / b.h, 1.2); k = Math.max(.15, k);
   doc.view = {k, x: W/2 - (b.x + b.w/2) * k, y: H/2 - (b.y + b.h/2) * k};
-  applyView(); saveViewSoon();
+  applyView(); render(); saveViewSoon();
 }
 function zoomAt(f, sx, sy){
   const v = doc.view, k2 = Math.min(3, Math.max(.15, v.k * f));
-  v.x = sx - (sx - v.x) * (k2 / v.k); v.y = sy - (sy - v.y) * (k2 / v.k); v.k = k2; applyView(); saveViewSoon();
+  v.x = sx - (sx - v.x) * (k2 / v.k); v.y = sy - (sy - v.y) * (k2 / v.k); v.k = k2; applyView(); render(); saveViewSoon();
 }
 function zoomCenter(f){ const r = svg.getBoundingClientRect(); zoomAt(f, r.width/2, r.height/2); }
 function ensureVisible(n){
@@ -666,7 +833,7 @@ function toWorld(e){ const r = svg.getBoundingClientRect(), v = doc.view; return
 function render(){
   if (!doc) return;
   const one = sel.size === 1 && !editing ? [...sel][0] : null;
-  layer.innerHTML = content(doc, {sel, selEdge, handle: one,
+  layer.innerHTML = content(doc, {sel, selEdge, handle: one, k: doc.view ? doc.view.k : 1,
     editing: editing && editing.kind === 'node' ? editing.id : null,
     editingEdge: editing && editing.kind === 'edge' ? editing.id : null});
   $('#emptyHint').style.display = doc.nodes.length ? 'none' : 'flex';
@@ -681,6 +848,21 @@ function updateToolbar(){
   $$('[data-shape]').forEach(b => b.classList.toggle('on', all('shape', b.dataset.shape)));
   $$('#swatches .sw').forEach(b => b.classList.toggle('on', all('color', b.dataset.color)));
   $('#btnBold').classList.toggle('on', all('bold', true));
+  $('#btnItalic').classList.toggle('on', all('italic', true));
+  $('#btnUnder').classList.toggle('on', all('underline', true));
+  $('#btnAuto').classList.toggle('on', ns.length > 0 && ns.every(n => !isFixed(n)));
+  const fsAll = ns.length && ns.every(n => (n.fs || 14) === (ns[0].fs || 14)) ? (ns[0].fs || 14) : null;
+  $$('[data-fs]').forEach(b => b.classList.toggle('on', +b.dataset.fs === fsAll));
+  const ed = selEdge && doc.edges.find(x => x.id === selEdge);
+  if (ed) {
+    const st = doc.settings;
+    $$('[data-dir]').forEach(b => b.classList.toggle('on', edgeDir(ed, st) === b.dataset.dir));
+    $$('[data-head]').forEach(b => b.classList.toggle('on', (ed.head || 'triangle') === b.dataset.head));
+    $$('[data-dash]').forEach(b => b.classList.toggle('on', (ed.dash || 'solid') === b.dataset.dash));
+    $$('[data-ew]').forEach(b => b.classList.toggle('on', (ed.w || 2) === +b.dataset.ew));
+    $$('#edgeSwatches .sw').forEach(b => b.classList.toggle('on', (ed.color || EDGE_GRAY) === b.dataset.ecolor));
+    $('#btnEdgeStraight').disabled = !(ed.bend && (ed.bend.x || ed.bend.y));
+  }
   $('#btnUndo').disabled = !undo.length; $('#btnRedo').disabled = !redo.length;
   $('#btnAddChild').disabled = sel.size !== 1; $('#btnAddSib').disabled = sel.size !== 1;
   $$('[data-edge-style]').forEach(b => b.classList.toggle('on', doc.settings.edgeStyle === b.dataset.edgeStyle));
@@ -780,64 +962,159 @@ function organize(mode){
 }
 
 /* ================= edição de texto ================= */
-// Abre o campo de edição com o cursor piscando no fim do texto (caixas novas começam vazias).
-function openEditor(value, placeholder){
-  ta.value = value; ta.placeholder = placeholder;
-  ta.style.display = 'block'; $('#editHint').style.display = 'block'; placeEditor();
-  const focusEnd = () => { if (!editing) return; ta.focus(); const L = ta.value.length; ta.setSelectionRange(L, L); };
-  focusEnd(); requestAnimationFrame(focusEnd); setTimeout(focusEnd, 60);
+/* ---------- editor com formatação por palavra ---------- */
+const edBox = $('#edbox'), edEl = $('#editor'), richbar = $('#richbar');
+const RICH_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64];
+const TEXT_COLORS = ['#1f2633', '#6b7385', '#d93f3f', '#e8751a', '#d39e00', '#22a356', '#1a9aa0', '#2f6fed', '#7c4ddb', '#c2185b', '#000000', '#ffffff'];
+const LABEL_BASE = {s: 12, c: '#4a5368', b: 0, i: 0, u: 0};
+const rgbHex = s => { const m = String(s).match(/\d+(\.\d+)?/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map(v => Math.round(+v).toString(16).padStart(2, '0')).join('') : String(s); };
+function runsToHtml(runs){
+  return runs.map(r => {
+    const t = esc(r.t ?? '').replace(/\n/g, '<br>'), st = [];
+    if (r.s != null) st.push(`font-size:${r.s}px`);
+    if (r.c != null) st.push(`color:${r.c}`);
+    if ('b' in r) st.push(`font-weight:${r.b ? 600 : 400}`);
+    if ('i' in r) st.push(`font-style:${r.i ? 'italic' : 'normal'}`);
+    if (r.u) st.push('text-decoration:underline');
+    return st.length ? `<span style="${st.join(';')}">${t}</span>` : t;
+  }).join('');
 }
-function closeEditor(){ ta.style.display = 'none'; $('#editHint').style.display = 'none'; }
+// lê o que está no editor e transforma em trechos {t, s?, c?, b?, i?, u?} (guarda só o que difere do padrão)
+function domToRuns(root, base){
+  const out = [];
+  const styleAt = el => {
+    const cs = getComputedStyle(el); let u = 0;
+    for (let x = el; x; x = x.parentElement) { if (/underline/.test(getComputedStyle(x).textDecorationLine)) { u = 1; break; } if (x === root) break; }
+    return {s: Math.round(parseFloat(cs.fontSize) * 10) / 10, c: rgbHex(cs.color).toLowerCase(), b: (parseInt(cs.fontWeight) || 400) >= 600 ? 1 : 0, i: cs.fontStyle === 'italic' ? 1 : 0, u};
+  };
+  const push = (t, st) => { const k = JSON.stringify(st), last = out[out.length - 1]; if (last && last.k === k) last.t += t; else out.push({t, st, k}); };
+  const walk = node => {
+    for (const ch of node.childNodes) {
+      if (ch.nodeType === 3) { if (ch.nodeValue) push(ch.nodeValue.replace(/ /g, ' '), styleAt(ch.parentElement)); }
+      else if (ch.nodeName === 'BR') push('\n', styleAt(ch.parentElement));
+      else if (ch.nodeType === 1) {
+        if (/^(DIV|P)$/.test(ch.nodeName) && out.length && !out[out.length - 1].t.endsWith('\n')) push('\n', styleAt(ch));
+        walk(ch);
+      }
+    }
+  };
+  walk(root);
+  while (out.length) { const l = out[out.length - 1]; l.t = l.t.replace(/\n+$/, ''); if (l.t) break; out.pop(); }
+  const bc = String(base.c).toLowerCase();
+  const runs = [];
+  for (const {t, st} of out) {
+    const r = {t};
+    if (Math.abs(st.s - base.s) > 0.05) r.s = st.s;
+    if (st.c !== bc) r.c = st.c;
+    if (st.b !== base.b) r.b = st.b;
+    if (st.i !== base.i) r.i = st.i;
+    if (st.u !== base.u) r.u = st.u;
+    const last = runs[runs.length - 1];
+    if (last && JSON.stringify({...last, t: 0}) === JSON.stringify({...r, t: 0})) last.t += t; else runs.push(r);
+  }
+  const text = runs.map(r => r.t).join('');
+  return {text, rich: runs.every(r => Object.keys(r).length === 1) ? null : runs};
+}
+// Abre o campo de edição com o cursor piscando no fim do texto (caixas novas começam vazias).
+function openEditor({html, base, placeholder, rich, minW, minH, maxW, fixedW, hint}){
+  edEl.innerHTML = html; edEl.dataset.ph = placeholder;
+  Object.assign(edEl.style, {fontSize: base.s + 'px', color: base.c, fontWeight: base.b ? 600 : 400, fontStyle: base.i ? 'italic' : 'normal',
+    textDecoration: base.u ? 'underline' : 'none', maxWidth: maxW + 'px', width: fixedW ? fixedW + 'px' : ''});
+  Object.assign(edBox.style, {minWidth: minW + 'px', minHeight: minH + 'px', display: 'flex'});
+  richbar.classList.toggle('plain', !rich); $('#rbHint').innerHTML = hint; richbar.style.display = 'flex';
+  placeEditor();
+  const focusEnd = () => { if (!editing) return; edEl.focus(); const r = document.createRange(); r.selectNodeContents(edEl); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  focusEnd();
+  const again = () => { if (editing && document.activeElement !== edEl) focusEnd(); };
+  requestAnimationFrame(again); setTimeout(again, 60);
+}
+function closeEditor(){ edBox.style.display = 'none'; richbar.style.display = 'none'; edEl.innerHTML = ''; }
 function startEdit(id, {replace = false, isNew = false} = {}){
   const n = nodeById(id); if (!n) return;
   editing = {kind: 'node', id, isNew}; render();
-  openEditor(replace || isNew ? '' : n.text, 'Digite o texto…');
+  const g = geom(n), base = nodeBase(n), fixed = isFixed(n), iw = Math.max(16, innerW(n.shape, n.fw || g.w));
+  openEditor({html: replace || isNew ? '' : runsToHtml(runsOf(n)), base, placeholder: 'Digite o texto…', rich: true,
+    minW: g.w, minH: g.h, maxW: fixed ? iw : Math.max(MAXW, base.s * 10), fixedW: fixed ? iw : 0,
+    hint: 'Selecione palavras para formatar · <b>Enter</b> salva · <b>Esc</b> cancela'});
 }
 function startEdgeEdit(id, {replace = false} = {}){
   const e = doc.edges.find(x => x.id === id); if (!e) return;
   editing = {kind: 'edge', id}; render();
-  openEditor(replace ? '' : e.label || '', 'Texto da linha…');
+  openEditor({html: replace ? '' : esc(e.label || '').replace(/\n/g, '<br>'), base: LABEL_BASE, placeholder: 'Texto da linha…', rich: false,
+    minW: 120, minH: 30, maxW: 150, fixedW: 0, hint: '✎ Digite agora · <b>Enter</b> salva · <b>Esc</b> cancela'});
 }
 function placeEditor(){
   if (!editing) return;
-  const v = doc.view, k = v.k; let cx, cy, w, h, lines, lh, fs;
-  if (editing.kind === 'node') {
-    const n = nodeById(editing.id); if (!n) return;
-    const g = geom(Object.assign({}, n, {text: ta.value || 'M'}));
-    cx = n.x; cy = n.y; w = Math.max(g.w, 130); h = g.h; lines = g.lines.length; lh = LH; fs = 14;
-  } else {
-    const e = doc.edges.find(x => x.id === editing.id); if (!e) return;
-    const p = edgePath(nodeById(e.from), nodeById(e.to), doc.settings.edgeStyle);
-    const ls = wrap(ta.value || 'M', LFONT, 150); cx = p.mx; cy = p.my; w = 170; h = ls.length * 15 + 14; lines = ls.length; lh = 15; fs = 12;
-  }
-  const sx = cx*k + v.x, sy = cy*k + v.y; // centro da caixa na tela
-  const z = Math.max(k, 0.9);              // com zoom baixo, o campo de edição continua legível
-  Object.assign(ta.style, {left: (sx - w*z/2) + 'px', top: (sy - h*z/2) + 'px', width: w*z + 'px', height: h*z + 'px',
-    fontSize: fs*z + 'px', lineHeight: lh*z + 'px', paddingTop: Math.max(0, (h*z - lines*lh*z)/2 - 3) + 'px',
-    fontWeight: editing.kind === 'node' && nodeById(editing.id).bold ? '600' : '400'});
-  Object.assign($('#editHint').style, {left: sx + 'px', top: (sy - h*z/2 - 10) + 'px'});
+  const v = doc.view, k = v.k; let cx, cy;
+  if (editing.kind === 'node') { const n = nodeById(editing.id); if (!n) return; cx = n.x; cy = n.y; }
+  else { const e = doc.edges.find(x => x.id === editing.id); if (!e) return; const p = edgeGeom(nodeById(e.from), nodeById(e.to), e, doc.settings.edgeStyle); cx = p.mx; cy = p.my; }
+  const z = Math.max(k, 0.9), sx = cx*k + v.x, sy = cy*k + v.y; // com zoom baixo o campo continua legível
+  edBox.style.transform = `scale(${z})`;
+  const W = edBox.offsetWidth, H = edBox.offsetHeight;
+  edBox.style.left = (sx - W*z/2) + 'px'; edBox.style.top = (sy - H*z/2) + 'px';
+  const top = sy - H*z/2 - 10; richbar.style.left = sx + 'px';
+  if (top - richbar.offsetHeight < 4) { richbar.classList.add('below'); richbar.style.top = (sy + H*z/2 + 10) + 'px'; }
+  else { richbar.classList.remove('below'); richbar.style.top = top + 'px'; }
 }
 function commitEdit(){
   if (!editing) return;
-  const ed = editing; let val = ta.value.replace(/\s+$/, '');
-  editing = null; closeEditor();
-  if (ed.kind === 'node') { const n = nodeById(ed.id); if (ed.isNew && !val) val = n ? n.text : val;
-    if (n && val !== n.text) { if (!ed.isNew) snapshot(); n.text = val; save(); } }
-  else { const e = doc.edges.find(x => x.id === ed.id); if (e && val !== (e.label || '')) { snapshot(); e.label = val; save(); } }
-  render(); return ed;
+  const ed = editing; editing = null;
+  if (ed.kind === 'node') {
+    const n = nodeById(ed.id);
+    if (n) {
+      let {text, rich} = domToRuns(edEl, nodeBase(n));
+      if (ed.isNew && !text.trim()) { text = n.text; rich = n.rich || null; }
+      if (text !== n.text || JSON.stringify(rich) !== JSON.stringify(n.rich || null)) {
+        if (!ed.isNew) snapshot(); n.text = text; if (rich) n.rich = rich; else delete n.rich; save();
+      }
+    }
+  } else {
+    const e = doc.edges.find(x => x.id === ed.id), val = domToRuns(edEl, LABEL_BASE).text;
+    if (e && val !== (e.label || '')) { snapshot(); e.label = val; save(); }
+  }
+  closeEditor(); render(); return ed;
 }
 function cancelEdit(){ editing = null; closeEditor(); render(); }
-ta.addEventListener('input', placeEditor);
-ta.addEventListener('keydown', e => {
+// formatação do trecho selecionado (sem seleção: vale para o texto inteiro da caixa)
+function withSelection(fn){
+  edEl.focus();
+  const s = getSelection(); let all = false;
+  if (!s.rangeCount || s.isCollapsed || !edEl.contains(s.anchorNode)) { const r = document.createRange(); r.selectNodeContents(edEl); s.removeAllRanges(); s.addRange(r); all = true; }
+  document.execCommand('styleWithCSS', false, true);
+  fn(s);
+  if (all) try { s.collapseToEnd(); } catch(_){}
+  placeEditor();
+}
+function setRichSize(px){
+  document.execCommand('fontSize', false, '7');
+  edEl.querySelectorAll('font[size="7"]').forEach(f => { const sp = document.createElement('span'); sp.style.fontSize = px + 'px'; while (f.firstChild) sp.appendChild(f.firstChild); f.replaceWith(sp); });
+  edEl.querySelectorAll('[style*="xxx-large"]').forEach(el => el.style.fontSize = px + 'px');
+}
+$('#rbColors').innerHTML = TEXT_COLORS.slice(0, 10).map(c => `<button class="rsw" data-rcolor="${c}" title="Cor da letra" style="background:${c}"></button>`).join('');
+richbar.addEventListener('mousedown', e => e.preventDefault()); // não tira o foco do texto
+richbar.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !editing) return;
+  if (b.dataset.rc) withSelection(() => document.execCommand(b.dataset.rc));
+  else if (b.dataset.rcolor) withSelection(() => document.execCommand('foreColor', false, b.dataset.rcolor));
+  else if (b.dataset.rs) withSelection(s => {
+    const a = s.anchorNode, el = a.nodeType === 3 ? a.parentElement : a, cur = parseFloat(getComputedStyle(el).fontSize);
+    const next = +b.dataset.rs > 0 ? (RICH_SIZES.find(x => x > cur + 0.5) || cur + 8) : ([...RICH_SIZES].reverse().find(x => x < cur - 0.5) || Math.max(6, cur - 2));
+    setRichSize(next);
+  });
+});
+edEl.addEventListener('input', () => { if (!edEl.textContent) edEl.innerHTML = ''; placeEditor(); });
+edEl.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });
+edEl.addEventListener('keydown', e => {
   e.stopPropagation();
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(); }
   else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
   else if (e.key === 'Tab') { e.preventDefault(); const ed = commitEdit(); if (ed && ed.kind === 'node') addChild(ed.id); }
+  else if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
 });
-ta.addEventListener('blur', () => { if (editing) commitEdit(); });
+edEl.addEventListener('blur', () => { if (editing) commitEdit(); });
 
 /* ================= mouse / toque no canvas ================= */
-document.addEventListener('pointerdown', e => { if (editing && e.target !== ta) commitEdit(); }, true);
+document.addEventListener('pointerdown', e => { if (editing && !e.target.closest('#edbox,#richbar')) commitEdit(); }, true);
 function isDouble(key, e){
   const now = Date.now(), dbl = last.key === key && now - last.t < 380 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 8;
   last = dbl ? {} : {key, t: now, x: e.clientX, y: e.clientY}; return dbl;
@@ -847,11 +1124,21 @@ svg.addEventListener('pointerdown', e => {
   // Impede que o navegador mova o foco depois deste clique: sem isso, o 2º clique de um
   // duplo clique tirava o foco do campo de edição recém-aberto e ele fechava na hora.
   e.preventDefault();
-  const act = document.activeElement; if (act && act !== ta && act !== document.body && act.blur) act.blur();
+  const act = document.activeElement; if (act && act !== edEl && act !== document.body && act.blur) act.blur();
   const p = toWorld(e), t = e.target;
   try { svg.setPointerCapture(e.pointerId); } catch(_){}
   if (e.button === 1 || e.button === 2) { drag = {type:'pan', sx:e.clientX, sy:e.clientY, vx:doc.view.x, vy:doc.view.y, moved:true}; svg.classList.add('panning'); return; }
   const h = t.closest('[data-handle]'), nEl = t.closest('[data-node]'), eEl = t.closest('[data-edge]');
+  const rz = t.closest('[data-resize]'), bh = t.closest('[data-bend]');
+  if (rz) { // quadradinho no canto: muda o tamanho da caixa (passa a ser tamanho fixo)
+    const n = nodeById(rz.dataset.resize), g = geom(n);
+    drag = {type:'resize', id:n.id, left:n.x - g.w/2, top:n.y - g.h/2, moved:false}; return;
+  }
+  if (bh) { // bolinha no meio da linha: arrastar curva; duplo clique escreve o texto
+    const id = bh.dataset.bend, ed = doc.edges.find(x => x.id === id);
+    if (isDouble('b' + id, e)) { drag = null; startEdgeEdit(id); return; }
+    drag = {type:'bend', id, sx:e.clientX, sy:e.clientY, b0: Object.assign({x:0, y:0}, ed.bend), moved:false}; return;
+  }
   if (h) { drag = {type:'connect', from:h.dataset.handle, sx:e.clientX, sy:e.clientY}; return; }
   if (nEl) {
     const id = nEl.dataset.node;
@@ -874,6 +1161,19 @@ svg.addEventListener('pointerdown', e => {
 svg.addEventListener('pointermove', e => {
   if (!drag) return;
   const k = doc.view.k;
+  if (drag.type === 'resize') {
+    const p = toWorld(e), n = nodeById(drag.id); if (!n) return;
+    if (!drag.moved) { drag.moved = true; snapshot(); }
+    const w = Math.max(30, p.x - drag.left), h = Math.max(24, p.y - drag.top);
+    n.fw = Math.round(w); n.fh = Math.round(h); n.x = Math.round(drag.left + w/2); n.y = Math.round(drag.top + h/2);
+    render(); return;
+  }
+  if (drag.type === 'bend') {
+    const dx = (e.clientX - drag.sx) / k, dy = (e.clientY - drag.sy) / k, ed = doc.edges.find(x => x.id === drag.id); if (!ed) return;
+    if (!drag.moved) { if (Math.hypot(dx*k, dy*k) < 3) return; drag.moved = true; snapshot(); }
+    ed.bend = {x: Math.round(drag.b0.x + dx), y: Math.round(drag.b0.y + dy)};
+    render(); return;
+  }
   if (drag.type === 'move') {
     const dx = (e.clientX - drag.sx) / k, dy = (e.clientY - drag.sy) / k;
     if (!drag.moved) { if (Math.hypot(dx*k, dy*k) < 3) return; drag.moved = true; snapshot(); }
@@ -900,6 +1200,7 @@ svg.addEventListener('pointermove', e => {
 function endDrag(e){
   if (!drag) return;
   const d = drag; drag = null; svg.classList.remove('panning'); overlay.innerHTML = '';
+  if ((d.type === 'resize' || d.type === 'bend') && d.moved) save();
   if (d.type === 'move') {
     if (d.moved) save();
     else if (d.was && !d.multi && sel.size > 1) { sel = new Set([d.id]); render(); }
@@ -926,7 +1227,7 @@ svg.addEventListener('wheel', e => {
 /* ================= teclado ================= */
 document.addEventListener('keydown', e => {
   if ($$('.modal.open').length || !doc) return;
-  if (e.target.matches('input,textarea,select')) return;
+  if (e.target.matches('input,textarea,select,[contenteditable]')) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key, K = k.toLowerCase();
   if (mod) {
     if (K === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
@@ -936,7 +1237,9 @@ document.addEventListener('keydown', e => {
     else if (K === 'v') { paste(); }
     else if (K === 'd') { e.preventDefault(); if (copySel()) paste(); }
     else if (K === 'a') { e.preventDefault(); sel = new Set(doc.nodes.map(n => n.id)); selEdge = null; render(); }
-    else if (K === 'b') { e.preventDefault(); const ns = selNodes(); if (ns.length) setProp('bold', !ns.every(n => n.bold)); }
+    else if (K === 'b') { e.preventDefault(); toggleBase('bold', 'b'); }
+    else if (K === 'i') { e.preventDefault(); toggleBase('italic', 'i'); }
+    else if (K === 'u') { e.preventDefault(); toggleBase('underline', 'u'); }
     else if (K === 's') { e.preventDefault(); persist(); toast('Salvando na nuvem…'); }
     else if (k === '=' || k === '+') { e.preventDefault(); zoomCenter(1.2); }
     else if (k === '-') { e.preventDefault(); zoomCenter(1/1.2); }
@@ -964,7 +1267,39 @@ document.addEventListener('mousedown', e => { if (e.target.closest('button')) e.
 $('#swatches').innerHTML = COLORS.map(c => `<button class="sw" data-color="${c.id}" title="${c.name}" style="background:${c.fill};border-color:${c.stroke}"></button>`).join('');
 $$('[data-shape]').forEach(b => b.onclick = () => setProp('shape', b.dataset.shape));
 $$('#swatches .sw').forEach(b => b.onclick = () => setProp('color', b.dataset.color));
-$('#btnBold').onclick = () => { const ns = selNodes(); if (ns.length) setProp('bold', !ns.every(n => n.bold)); };
+// formatação da caixa inteira: muda o padrão e tira a mesma formatação das palavras soltas
+function setBase(prop, runKey, val){
+  const ns = selNodes(); if (!ns.length) return; snapshot();
+  for (const n of ns) {
+    if (val == null || val === false) delete n[prop]; else n[prop] = val;
+    if (n.rich) { n.rich.forEach(r => delete r[runKey]); if (n.rich.every(r => Object.keys(r).length === 1)) delete n.rich; }
+  }
+  render(); save();
+}
+function toggleBase(prop, runKey){ const ns = selNodes(); if (ns.length) setBase(prop, runKey, !ns.every(n => n[prop]) || null); }
+$('#btnBold').onclick = () => toggleBase('bold', 'b');
+$('#btnItalic').onclick = () => toggleBase('italic', 'i');
+$('#btnUnder').onclick = () => toggleBase('underline', 'u');
+$('#mFont').innerHTML = RICH_SIZES.map(s => `<button data-fs="${s}"><span style="font-size:${Math.min(s, 28)}px;line-height:1">${s}</span>${s === 14 ? ' <small class="muted">(padrão)</small>' : ''}</button>`).join('');
+$$('[data-fs]').forEach(b => b.onclick = () => setBase('fs', 's', +b.dataset.fs === 14 ? null : +b.dataset.fs));
+$('#mTColor').innerHTML = TEXT_COLORS.map(c => `<button class="tsw" data-tc="${c}" title="${c}" style="background:${c}"></button>`).join('') + '<button class="reset" data-tc="">Cor padrão</button>';
+$$('[data-tc]').forEach(b => b.onclick = () => setBase('tc', 'c', b.dataset.tc || null));
+$('#btnAuto').onclick = () => {
+  const ns = selNodes(); if (!ns.length) return; snapshot();
+  if (ns.some(isFixed)) ns.forEach(n => { delete n.fw; delete n.fh; });            // volta a acompanhar o texto
+  else ns.forEach(n => { const g = geom(n); n.fw = g.w; n.fh = g.h; });          // trava no tamanho atual
+  render(); save();
+};
+/* ---------- linhas: sentido, ponta, traço, espessura, cor, curva ---------- */
+function setEdge(k, v){ const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); if (v == null) delete ed[k]; else ed[k] = v; render(); save(); }
+$$('[data-dir]').forEach(b => b.onclick = () => setEdge('dir', b.dataset.dir));
+$$('[data-head]').forEach(b => b.onclick = () => setEdge('head', b.dataset.head === 'triangle' ? null : b.dataset.head));
+$$('[data-dash]').forEach(b => b.onclick = () => setEdge('dash', b.dataset.dash === 'solid' ? null : b.dataset.dash));
+$$('[data-ew]').forEach(b => b.onclick = () => setEdge('w', +b.dataset.ew === 2 ? null : +b.dataset.ew));
+$('#edgeSwatches').innerHTML = [EDGE_GRAY, '#2b3445', ...COLORS.filter(c => !['gray', 'dark'].includes(c.id)).map(c => c.stroke)]
+  .map(c => `<button class="sw" data-ecolor="${c}" title="Cor da linha" style="background:${c};border-color:${c}"></button>`).join('');
+$$('#edgeSwatches .sw').forEach(b => b.onclick = () => setEdge('color', b.dataset.ecolor === EDGE_GRAY ? null : b.dataset.ecolor));
+$('#btnEdgeStraight').onclick = () => setEdge('bend', null);
 $('#btnDel').onclick = delSel; $('#btnEdgeDel').onclick = delSel;
 $('#btnUndo').onclick = doUndo; $('#btnRedo').onclick = doRedo;
 $('#btnAddChild').onclick = () => sel.size === 1 && addChild([...sel][0]);

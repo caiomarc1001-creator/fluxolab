@@ -13,8 +13,10 @@ Editor de fluxogramas e mapas mentais de projetos, em um único arquivo HTML (se
 ## Recursos
 
 - Edição no estilo MindMeister: `Tab` cria subtópico, `Enter` cria irmão, digitar substitui o texto, duplo clique edita.
-- Formas de fluxograma (processo, início/fim, decisão, elipse, dados, nota), cores, negrito e texto nas linhas.
-- Conectar nós arrastando o ⊕; linhas curvas, retas ou ortogonais, com ou sem setas.
+- Formas de fluxograma (processo, início/fim, decisão, elipse, dados, nota) e a forma “só texto”, sem caixa.
+- Formatação por palavra: negrito, itálico, sublinhado, tamanho e cor de cada trecho (barrinha que aparece ao editar).
+- Tamanho de cada caixa: automático (acompanha o texto) ou fixo, arrastando o canto.
+- Conectar nós arrastando o ⊕; linhas curvas, retas ou ortogonais; seta no fim, no início, nas duas pontas ou sem seta; pontas triângulo, aberta, círculo ou losango; traço contínuo, tracejado ou pontilhado, espessura e cor; curva ajustável arrastando a bolinha no meio da linha.
 - Organização automática: mapa mental, horizontal ou vertical.
 - Arquivo de fluxogramas com pastas e busca; modelos prontos e “Salvar como modelo”.
 - Desfazer/refazer, copiar/colar, zoom e exportação em PNG, SVG e JSON.
