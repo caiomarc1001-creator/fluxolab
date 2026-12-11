@@ -723,12 +723,14 @@ function content(d, o = {}){
   let E = '', N = '', J = '';
   const hs = 1 / Math.min(1, Math.max(o.k || 1, 0.45)); // alças maiores com zoom baixo, para dar para pegar
   const bi = branchInfo(d), hid = bi.hid, useK = knotsOn(st), knots = new Map();
+  const hasIn = new Set(d.edges.map(e => e.to)); // a primeira caixa (sem ninguém antes) não tem bolinha
   for (const e of d.edges) {
     const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b || hid.has(e.from)) continue;
     const an = anchors(a, b), kk = a.id + '|' + an.h + '|' + an.s;
-    if (!knots.has(kk)) knots.set(kk, {n: a, h: an.h, s: an.s, col: e.color || EDGE_GRAY});
+    const kOk = hasIn.has(a.id) || a.collapsed;
+    if (kOk && !knots.has(kk)) knots.set(kk, {n: a, h: an.h, s: an.s, col: e.color || EDGE_GRAY});
     if (hid.has(e.to)) continue;
-    const p = edgeGeom(a, b, e, st.edgeStyle, useK ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
+    const p = edgeGeom(a, b, e, st.edgeStyle, useK && kOk ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
     const dash = DASH[e.dash] ? ` stroke-dasharray="${DASH[e.dash](w)}" stroke-linecap="round"` : '';
     E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
          `<path class="vis" d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}"${dash}/>`;
