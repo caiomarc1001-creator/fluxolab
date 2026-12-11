@@ -18,6 +18,7 @@ Editor de fluxogramas e mapas mentais de projetos, em um único arquivo HTML (se
 - Tamanho de cada caixa: automático (acompanha o texto) ou fixo, arrastando o canto.
 - Conectar nós arrastando o ⊕; linhas curvas, retas ou ortogonais; seta no fim, no início, nas duas pontas ou sem seta; pontas triângulo, aberta, círculo ou losango; traço contínuo, tracejado ou pontilhado, espessura e cor; curva ajustável arrastando a bolinha no meio da linha.
 - Anexos em cada caixa: imagens (reduzidas automaticamente e mostradas dentro da caixa), arquivos de até 5 MB e links. Arraste arquivos até a caixa ou cole uma imagem com Ctrl+V. Ficam no Firestore, em `users/{uid}/fluxolab_anexos/{id}` (miniatura e dados) e `.../partes/{n}` (o arquivo em pedaços de até ~700 KB), sem precisar do Storage (plano gratuito). Anexos que ficam sem caixa por mais de um dia são apagados ao entrar.
+- Nó de ramificação: bolinha na saída da caixa, de onde partem as linhas; clicar nela recolhe ou expande o ramo (mostra quantos itens estão escondidos). Liga e desliga em “Linhas”.
 - Organização automática: mapa mental, horizontal ou vertical.
 - Arquivo de fluxogramas com pastas e busca; modelos prontos e “Salvar como modelo”.
 - Desfazer/refazer, copiar/colar, zoom e exportação em PNG, SVG e JSON.

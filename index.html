@@ -123,6 +123,10 @@ body.noside #side{display:none}
 .swmenu .tsw{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid #e2e5ea}
 .swmenu .tsw:hover{transform:scale(1.1);background:inherit}
 .swmenu .reset{grid-column:1/-1;justify-content:center;border:1px solid var(--line)}
+.junc{cursor:pointer}
+.junc .jtip{opacity:0;transition:opacity .15s;pointer-events:none}
+.junc:hover .jtip{opacity:1}
+.junc:hover .jdot{fill:#eef3ff}
 .acolor{font-weight:700;border-bottom:3px solid #d93f3f;line-height:1}
 /* anexos */
 .attb{cursor:pointer}
@@ -290,6 +294,7 @@ body:not(.authed) #app{visibility:hidden}
           <button data-edge-style="straight">╱ Retas</button>
           <button data-edge-style="elbow">┐ Ortogonais</button>
           <hr><button id="btnArrows">➜ Mostrar setas</button>
+          <button id="btnKnots" title="Bolinha na saída da caixa, de onde partem as linhas (clique nela para recolher o ramo)">◉ Nó de ramificação</button>
         </div></div>
       <div class="mwrap"><button class="tb" data-menu="mLayout" title="Organizar automaticamente">⚡ Organizar ▾</button>
         <div class="menu" id="mLayout">
@@ -383,6 +388,7 @@ body:not(.authed) #app{visibility:hidden}
       <kbd>Forma “T”</kbd><span>Só o texto, sem caixa, mantendo as linhas</span>
       <kbd>□ no canto</kbd><span>Arraste para mudar o tamanho da caixa · “Tamanho auto” volta a acompanhar o texto</span>
       <kbd>● na linha</kbd><span>Arraste a bolinha no meio da linha selecionada para curvá-la · “Endireitar” desfaz a curva</span>
+      <kbd>◉ Nó de ramificação</kbd><span>Bolinha de onde saem as linhas da caixa · clique para recolher o ramo (o número mostra quantos itens estão escondidos) e clique de novo para expandir · liga/desliga em “Linhas”</span>
       <kbd>📎 Anexos</kbd><span>Imagens, arquivos (até 5 MB) e links em cada caixa · arraste arquivos até a caixa ou cole uma imagem com Ctrl+V · duplo clique na imagem: ver inteira</span>
     </div>
     <div class="btns"><button class="primary" data-close>Entendi</button></div>
@@ -650,14 +656,16 @@ function richSvg(g){
 }
 function anchors(a, b){
   const ga = geom(a), gb = geom(b), dx = b.x - a.x, dy = b.y - a.y;
-  const horiz = Math.abs(dx) - (ga.w + gb.w) / 2 > Math.abs(dy) - (ga.h + gb.h) / 2;
+  const gx = Math.abs(dx) - (ga.w + gb.w) / 2, gy = Math.abs(dy) - (ga.h + gb.h) / 2;
+  const horiz = gx > gy || (gx > 24 && gx > gy * 0.4); // ramos na diagonal saem pela lateral, como num mapa mental
   if (horiz) { const s = Math.sign(dx) || 1; return {h:true, s, x1:a.x + s*ga.w/2, y1:a.y, x2:b.x - s*gb.w/2, y2:b.y}; }
   const s = Math.sign(dy) || 1; return {h:false, s, x1:a.x, y1:a.y + s*ga.h/2, x2:b.x, y2:b.y - s*gb.h/2};
 }
 const unit = v => { const l = Math.hypot(v.x, v.y); return l > 1e-6 ? {x: v.x/l, y: v.y/l} : {x: 1, y: 0}; };
 // caminho da linha; e.bend = deslocamento {x,y} do ponto do meio (curva arrastada pelo usuário)
-function edgeGeom(a, b, e, style){
-  const p = anchors(a, b), bx = (e && e.bend && e.bend.x) || 0, by = (e && e.bend && e.bend.y) || 0;
+function edgeGeom(a, b, e, style, j){
+  const p = anchors(a, b); if (j) { p.x1 = j.x; p.y1 = j.y; } // sai do nó de ramificação
+  const bx = (e && e.bend && e.bend.x) || 0, by = (e && e.bend && e.bend.y) || 0;
   let d, mx, my, t0, t1;
   if (style === 'straight') {
     const m0x = (p.x1+p.x2)/2, m0y = (p.y1+p.y2)/2;
@@ -694,13 +702,33 @@ const EDGE_GRAY = '#8a93a6';
 const edgeDir = (e, st) => e.dir || (st.arrows !== false ? 'end' : 'none');
 const DASH = {dashed: w => `${w*4} ${w*3}`, dotted: w => `0.1 ${w*3}`};
 const LFONT = '12px ' + FONTFAM;
+/* ---------- ramos recolhidos e nó de ramificação ----------
+   n.collapsed = true esconde tudo o que sai da caixa; o "nó" é a bolinha de onde saem as linhas */
+function branchInfo(d){
+  const out = new Map(); d.edges.forEach(e => { if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push(e.to); });
+  const hid = new Set(), count = new Map();
+  for (const c of d.nodes) if (c.collapsed) {
+    const seen = new Set(), q = [...(out.get(c.id) || [])];
+    while (q.length) { const id = q.shift(); if (id === c.id || seen.has(id)) continue; seen.add(id); q.push(...(out.get(id) || [])); }
+    count.set(c.id, seen.size); seen.forEach(id => hid.add(id));
+  }
+  return {hid, count, out};
+}
+let hidNow = new Set();
+const JD = 16; // distância do nó de ramificação até a borda da caixa
+const knotsOn = st => st.knots !== false;
+const knotPt = (n, g, h, s) => h ? {x: n.x + s * (g.w/2 + JD), y: n.y} : {x: n.x, y: n.y + s * (g.h/2 + JD)};
 function content(d, o = {}){
   const byId = new Map(d.nodes.map(n => [n.id, n])); const st = d.settings || {};
-  let E = '', N = '';
+  let E = '', N = '', J = '';
   const hs = 1 / Math.min(1, Math.max(o.k || 1, 0.45)); // alças maiores com zoom baixo, para dar para pegar
+  const bi = branchInfo(d), hid = bi.hid, useK = knotsOn(st), knots = new Map();
   for (const e of d.edges) {
-    const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b) continue;
-    const p = edgeGeom(a, b, e, st.edgeStyle), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
+    const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b || hid.has(e.from)) continue;
+    const an = anchors(a, b), kk = a.id + '|' + an.h + '|' + an.s;
+    if (!knots.has(kk)) knots.set(kk, {n: a, h: an.h, s: an.s, col: e.color || EDGE_GRAY});
+    if (hid.has(e.to)) continue;
+    const p = edgeGeom(a, b, e, st.edgeStyle, useK ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
     const dash = DASH[e.dash] ? ` stroke-dasharray="${DASH[e.dash](w)}" stroke-linecap="round"` : '';
     E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
          `<path class="vis" d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}"${dash}/>`;
@@ -715,7 +743,21 @@ function content(d, o = {}){
       E += `<g class="bendh" data-bend="${e.id}" transform="translate(${p.mx},${p.my}) scale(${hs})"><circle r="7" fill="#ffffff" stroke="#2f6fed" stroke-width="2.5"/><circle r="2.5" fill="#2f6fed"/><title>Arraste para curvar a linha · duplo clique: escrever texto</title></g>`;
     E += '</g>';
   }
+  for (const k of knots.values()) { // bolinha de onde saem as linhas; clique recolhe / expande o ramo
+    const n = k.n, coll = !!n.collapsed;
+    if (!useK && !coll && !(o.sel && o.sel.has(n.id) && o.sel.size === 1)) continue;
+    const g = geom(n), j = knotPt(n, g, k.h, k.s), ax = k.h ? n.x + k.s * g.w/2 : n.x, ay = k.h ? n.y : n.y + k.s * g.h/2;
+    const cnt = bi.count.get(n.id) || 0, label = coll ? `Expandir (${cnt} ${cnt === 1 ? 'item' : 'itens'})` : 'Recolher';
+    mctx.font = '12px ' + FONTFAM; const tw = mctx.measureText(label).width + 22;
+    const tip = o.noBadge ? '' : `<g class="jtip" transform="translate(${k.h ? 0 : 26 * k.s + (k.s > 0 ? tw/2 - 10 : -tw/2 + 10)},${k.h ? 26 : 0})"><rect x="${-tw/2}" y="-12" width="${tw}" height="24" rx="12" fill="#4a4f63"/><text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#ffffff">${label}</text></g>`;
+    J += `<g class="junc${coll ? ' coll' : ''}" data-junc="${n.id}"><path d="M${ax},${ay} L${j.x},${j.y}" stroke="${k.col}" stroke-width="2" fill="none" pointer-events="none"/>` +
+         `<g transform="translate(${j.x},${j.y}) scale(${hs})">` +
+         (coll ? `<circle r="10" fill="#ffffff" stroke="${k.col}" stroke-width="2"/><text text-anchor="middle" dominant-baseline="central" y="0.5" font-size="10.5" font-weight="700" fill="${k.col}">${cnt > 99 ? '99+' : cnt}</text>`
+               : `<circle class="jdot" r="6" fill="#ffffff" stroke="${k.col}" stroke-width="2.4"/>`) +
+         `<circle r="13" fill="transparent"/>${tip}</g></g>`;
+  }
   for (const n of d.nodes) {
+    if (hid.has(n.id)) continue;
     const g = geom(n), c = colorOf(n.color), sel = o.sel && o.sel.has(n.id);
     N += `<g class="node${sel ? ' sel' : ''}${n.shape === 'text' ? ' textonly' : ''}" data-node="${n.id}" transform="translate(${n.x},${n.y})">${shapeSvg(n.shape, g, c)}`;
     if (g.img) {
@@ -730,18 +772,20 @@ function content(d, o = {}){
     }
     if (o.handle === n.id) {
       const dir = childDir(n);
-      const hx = dir.h ? dir.s * (g.w/2 + 16*hs) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + 16*hs);
+      const kn = knots.has(n.id + '|' + dir.h + '|' + dir.s), off = kn ? JD + 22*hs : 16*hs; // ⊕ fica depois da bolinha
+      const hx = dir.h ? dir.s * (g.w/2 + off) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + off);
       N += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy}) scale(${hs})"><circle r="9" fill="#2f6fed"/><path d="M-4,0H4M0,-4V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><title>Clique: novo subtópico · Arraste: conectar</title></g>`;
       N += `<g class="resizeh" data-resize="${n.id}" transform="translate(${g.w/2},${g.h/2}) scale(${hs})"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#ffffff" stroke="#2f6fed" stroke-width="2"/><title>Arraste para mudar o tamanho da caixa</title></g>`;
     }
     N += '</g>';
   }
-  return E + N;
+  return E + N + J;
 }
 function bounds(d){
   if (!d.nodes.length) return {x:-150, y:-100, w:300, h:200};
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-  for (const n of d.nodes) { const g = geom(n); x1 = Math.min(x1, n.x - g.w/2); y1 = Math.min(y1, n.y - g.h/2); x2 = Math.max(x2, n.x + g.w/2); y2 = Math.max(y2, n.y + g.h/2); }
+  const hid = branchInfo(d).hid;
+  for (const n of d.nodes) { if (hid.has(n.id)) continue; const g = geom(n); x1 = Math.min(x1, n.x - g.w/2); y1 = Math.min(y1, n.y - g.h/2); x2 = Math.max(x2, n.x + g.w/2); y2 = Math.max(y2, n.y + g.h/2); }
   return {x:x1, y:y1, w:x2-x1, h:y2-y1};
 }
 const DEFS = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a93a6"/></marker></defs>';
@@ -759,11 +803,13 @@ function autoLayout(d, mode){
   const out = new Map();
   d.edges.forEach(e => { if (byId.has(e.from) && byId.has(e.to)) { if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push(e.to); } });
   const inc = new Set(d.edges.map(e => e.to));
+  const hid = branchInfo(d).hid, coll = new Set(d.nodes.filter(n => n.collapsed && !hid.has(n.id)).map(n => n.id));
+  const before = new Map(d.nodes.map(n => [n.id, {x: n.x, y: n.y}]));
   const kids = new Map(), seen = new Set(), roots = [];
   const bfs = r => { roots.push(r); seen.add(r); const q = [r];
-    while (q.length) { const id = q.shift(), ks = []; for (const t of out.get(id) || []) if (!seen.has(t)) { seen.add(t); ks.push(t); q.push(t); } kids.set(id, ks); } };
-  d.nodes.forEach(n => { if (!inc.has(n.id) && !seen.has(n.id)) bfs(n.id); });
-  d.nodes.forEach(n => { if (!seen.has(n.id)) bfs(n.id); });
+    while (q.length) { const id = q.shift(), ks = []; for (const t of coll.has(id) ? [] : out.get(id) || []) if (!seen.has(t)) { seen.add(t); ks.push(t); q.push(t); } kids.set(id, ks); } };
+  d.nodes.forEach(n => { if (!inc.has(n.id) && !seen.has(n.id) && !hid.has(n.id)) bfs(n.id); });
+  d.nodes.forEach(n => { if (!seen.has(n.id) && !hid.has(n.id)) bfs(n.id); });
   const mainS = id => { const g = geom(byId.get(id)); return H ? g.w : g.h; };
   const crossS = id => { const g = geom(byId.get(id)); return H ? g.h : g.w; };
   const memo = new Map();
@@ -782,6 +828,9 @@ function autoLayout(d, mode){
       set(r, 0, cc); placeKids(r, 0, cc, R, 1); placeKids(r, 0, cc, L, -1); c += s + 60;
     } else { const s = span(r); place(r, 0, c + s/2, 1); c += s + 60; }
   }
+  for (const c of coll) { const o = before.get(c), n = byId.get(c), dx = n.x - o.x, dy = n.y - o.y; if (!dx && !dy) continue;
+    const q = [...(out.get(c) || [])], moved = new Set();
+    while (q.length) { const id = q.shift(); if (id === c || moved.has(id) || !hid.has(id)) continue; moved.add(id); const m = byId.get(id); m.x += dx; m.y += dy; q.push(...(out.get(id) || [])); } }
   if (anchor) { const r = byId.get(roots[0]), dx = anchor.x - r.x, dy = anchor.y - r.y; d.nodes.forEach(n => { n.x += dx; n.y += dy; }); }
 }
 
@@ -906,6 +955,7 @@ function toWorld(e){ const r = svg.getBoundingClientRect(), v = doc.view; return
 function render(){
   if (!doc) return;
   const one = sel.size === 1 && !editing ? [...sel][0] : null;
+  hidNow = branchInfo(doc).hid; if ([...sel].some(id => hidNow.has(id))) sel = new Set([...sel].filter(id => !hidNow.has(id)));
   layer.innerHTML = content(doc, {sel, selEdge, handle: one, k: doc.view ? doc.view.k : 1,
     editing: editing && editing.kind === 'node' ? editing.id : null,
     editingEdge: editing && editing.kind === 'edge' ? editing.id : null});
@@ -941,6 +991,7 @@ function updateToolbar(){
   $('#btnAddChild').disabled = sel.size !== 1; $('#btnAddSib').disabled = sel.size !== 1;
   $$('[data-edge-style]').forEach(b => b.classList.toggle('on', doc.settings.edgeStyle === b.dataset.edgeStyle));
   $('#btnArrows').textContent = (doc.settings.arrows !== false ? '☑' : '☐') + ' Mostrar setas';
+  $('#btnKnots').textContent = (knotsOn(doc.settings) ? '☑' : '☐') + ' Nó de ramificação';
   $$('[data-layout]').forEach(b => b.classList.toggle('on', doc.settings.layout === b.dataset.layout));
 }
 
@@ -960,6 +1011,7 @@ function overlaps(n){
 function avoid(n, h){ for (let i = 0; i < 300 && overlaps(n); i++) { if (h) n.y += 16; else n.x += 16; } }
 function createAndEdit(n, fromId){
   snapshot(); doc.nodes.push(n);
+  const fromN = fromId && nodeById(fromId); if (fromN && fromN.collapsed) delete fromN.collapsed; // novo filho: abre o ramo
   if (fromId) doc.edges.push({id: uid(), from: fromId, to: n.id, label: ''});
   sel = new Set([n.id]); selEdge = null; render(); save(); ensureVisible(n); startEdit(n.id, {isNew: true});
 }
@@ -1025,12 +1077,12 @@ function navigate(dx, dy){
   const n = sel.size ? nodeById([...sel][0]) : null;
   if (!n) { if (doc.nodes.length) { sel = new Set([doc.nodes[0].id]); render(); } return; }
   let best = null, bs = Infinity;
-  for (const m of doc.nodes) { if (m === n) continue; const ex = m.x - n.x, ey = m.y - n.y, along = ex*dx + ey*dy;
+  for (const m of doc.nodes) { if (m === n || hidNow.has(m.id)) continue; const ex = m.x - n.x, ey = m.y - n.y, along = ex*dx + ey*dy;
     if (along <= 5) continue; const s = along + Math.abs(ex*dy - ey*dx) * 2.5; if (s < bs) { bs = s; best = m; } }
   if (best) { sel = new Set([best.id]); selEdge = null; render(); ensureVisible(best); }
 }
 function organize(mode){
-  if (!doc.nodes.length) return; snapshot(); doc.settings.layout = mode;
+  if (!doc.nodes.length) return; snapshot(); doc.settings.layout = mode; doc.settings.autoMode = mode;
   if (mode === 'mind') doc.settings.edgeStyle = doc.settings.edgeStyle || 'curve';
   autoLayout(doc, mode); render(); save(); fitView();
 }
@@ -1208,6 +1260,8 @@ svg.addEventListener('pointerdown', e => {
     const n = nodeById(rz.dataset.resize), g = geom(n);
     drag = {type:'resize', id:n.id, left:n.x - g.w/2, top:n.y - g.h/2, moved:false}; return;
   }
+  const jn = t.closest('[data-junc]');
+  if (jn) { drag = null; toggleCollapse(jn.dataset.junc); return; }
   if (bh) { // bolinha no meio da linha: arrastar curva; duplo clique escreve o texto
     const id = bh.dataset.bend, ed = doc.edges.find(x => x.id === id);
     if (isDouble('b' + id, e)) { drag = null; startEdgeEdit(id); return; }
@@ -1267,7 +1321,7 @@ svg.addEventListener('pointermove', e => {
     const p = toWorld(e), x = Math.min(p.x, drag.p0.x), y = Math.min(p.y, drag.p0.y), w = Math.abs(p.x - drag.p0.x), h = Math.abs(p.y - drag.p0.y);
     overlay.innerHTML = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(47,111,237,.08)" stroke="#2f6fed" stroke-dasharray="5 4" stroke-width="${1/k}"/>`;
     sel = new Set(drag.base);
-    doc.nodes.forEach(n => { const g = geom(n); if (n.x + g.w/2 > x && n.x - g.w/2 < x + w && n.y + g.h/2 > y && n.y - g.h/2 < y + h) sel.add(n.id); });
+    doc.nodes.forEach(n => { if (hidNow.has(n.id)) return; const g = geom(n); if (n.x + g.w/2 > x && n.x - g.w/2 < x + w && n.y + g.h/2 > y && n.y - g.h/2 < y + h) sel.add(n.id); });
     render();
   } else if (drag.type === 'connect') {
     const p = toWorld(e), a = nodeById(drag.from), el = document.elementFromPoint(e.clientX, e.clientY);
@@ -1283,7 +1337,7 @@ function endDrag(e){
   const d = drag; drag = null; svg.classList.remove('panning'); overlay.innerHTML = '';
   if ((d.type === 'resize' || d.type === 'bend') && d.moved) save();
   if (d.type === 'move') {
-    if (d.moved) save();
+    if (d.moved) { delete doc.settings.autoMode; save(); } // arrumou à mão: recolher não reorganiza mais
     else if (d.was && !d.multi && sel.size > 1) { sel = new Set([d.id]); render(); }
   } else if (d.type === 'pan') {
     if (!d.moved) { sel.clear(); selEdge = null; render(); } else saveViewSoon();
@@ -1389,6 +1443,13 @@ $('#btnAddFree').onclick = () => addFree();
 $('#btnEdgeLabel').onclick = () => selEdge && startEdgeEdit(selEdge);
 $('#btnEdgeFlip').onclick = () => { const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); [ed.from, ed.to] = [ed.to, ed.from]; render(); save(); };
 $$('[data-edge-style]').forEach(b => b.onclick = () => { snapshot(); doc.settings.edgeStyle = b.dataset.edgeStyle; render(); save(); });
+$('#btnKnots').onclick = () => { snapshot(); doc.settings.knots = !knotsOn(doc.settings); render(); save(); };
+function toggleCollapse(id){
+  const n = nodeById(id); if (!n) return; snapshot();
+  if (n.collapsed) delete n.collapsed; else n.collapsed = true;
+  if (doc.settings.autoMode) autoLayout(doc, doc.settings.autoMode); // mapa organizado: reorganiza para fechar / abrir espaço
+  sel = new Set([id]); selEdge = null; render(); save();
+}
 $('#btnArrows').onclick = () => { snapshot(); doc.settings.arrows = doc.settings.arrows === false; render(); save(); };
 $$('[data-layout]').forEach(b => b.onclick = () => organize(b.dataset.layout));
 $('#zIn').onclick = () => zoomCenter(1.2); $('#zOut').onclick = () => zoomCenter(1/1.2); $('#zFit').onclick = fitView;
