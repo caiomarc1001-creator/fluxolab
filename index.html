@@ -87,8 +87,10 @@ body.noside #side{display:none}
 .node:hover .shape{filter:drop-shadow(0 2px 4px rgba(30,40,60,.15))}
 .node.sel .shape{stroke:var(--accent);stroke-width:3px;filter:drop-shadow(0 0 6px rgba(47,111,237,.35))}
 .handle{cursor:crosshair}
+.handle.sibh{cursor:pointer}
+.khint{pointer-events:none}
 .handle circle{transition:r .1s}
-.handle:hover circle{r:11}
+.handle:hover circle{r:12}
 .edge{cursor:pointer}
 .edge:hover .vis{stroke:#5b6b8a}
 .edge.sel .vis{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(47,111,237,.45))}
@@ -301,6 +303,7 @@ body:not(.authed) #app{visibility:hidden}
           <button data-layout="mind">✳ Mapa mental (centro)</button>
           <button data-layout="h">→ Horizontal</button>
           <button data-layout="v">↓ Vertical (fluxograma)</button>
+          <hr><button id="btnAutoLay" title="Ligado: a cada caixa nova, apagada ou recolhida, o desenho se reorganiza sozinho e as irmãs ficam centralizadas no mesmo nó">⚡ Organizar sozinho</button>
         </div></div>
       <div class="mwrap"><button class="tb" data-menu="mExport" title="Exportar / importar">⭳ Exportar ▾</button>
         <div class="menu" id="mExport">
@@ -389,6 +392,7 @@ body:not(.authed) #app{visibility:hidden}
       <kbd>□ no canto</kbd><span>Arraste para mudar o tamanho da caixa · “Tamanho auto” volta a acompanhar o texto</span>
       <kbd>● na linha</kbd><span>Arraste a bolinha no meio da linha selecionada para curvá-la · “Endireitar” desfaz a curva</span>
       <kbd>◉ Nó de ramificação</kbd><span>Bolinha de onde saem as linhas da caixa · clique para recolher o ramo (o número mostra quantos itens estão escondidos) e clique de novo para expandir · liga/desliga em “Linhas”</span>
+      <kbd>⚡ Organizar sozinho</kbd><span>Em “Organizar”: o desenho se reorganiza a cada mudança, com as caixas irmãs centralizadas no mesmo nó · arraste uma caixa entre as irmãs para mudar a ordem</span>
       <kbd>📎 Anexos</kbd><span>Imagens, arquivos (até 5 MB) e links em cada caixa · arraste arquivos até a caixa ou cole uma imagem com Ctrl+V · duplo clique na imagem: ver inteira</span>
     </div>
     <div class="btns"><button class="primary" data-close>Entendi</button></div>
@@ -502,7 +506,9 @@ async function persist(){
 let pT, sT;
 function persistSoon(){ clearTimeout(pT); pT = setTimeout(persist, 800); }
 function sidebarSoon(){ clearTimeout(sT); sT = setTimeout(renderSidebar, 200); }
-function save(){ if(!doc) return; doc.updated = Date.now(); persistSoon(); sidebarSoon(); }
+let relaying = false;
+function relayout(){ if (!doc || !doc.settings.autoMode || relaying) return false; relaying = true; try { autoLayout(doc, doc.settings.autoMode, true); } finally { relaying = false; } return true; }
+function save(){ if(!doc) return; if (!drag && relayout()) render(); doc.updated = Date.now(); persistSoon(); sidebarSoon(); }
 
 /* ================= aparência ================= */
 const COLORS = [
@@ -654,10 +660,25 @@ function richSvg(g){
   }
   return out + '</text>';
 }
+// dica ao lado do ⊕: "Tab para criar tópico filho / Enter para criar tópico irmão"
+function hintSvg(side, down, sib){
+  const rows = [['Tab', 'para criar tópico filho']].concat(sib ? [['Enter', 'para criar tópico irmão']] : []);
+  const x0 = down ? 0 : side * 22, y0 = down ? 24 : -(rows.length - 1) * 13, anchorEnd = !down && side < 0;
+  let out = '';
+  rows.forEach(([k, t], i) => {
+    mctx.font = '600 11px ' + FONTFAM; const kw = mctx.measureText(k).width + 14;
+    mctx.font = '12px ' + FONTFAM; const tw = mctx.measureText(t).width, total = kw + 6 + tw;
+    const left = down ? -total / 2 : anchorEnd ? x0 - total : x0, y = y0 + i * 26;
+    out += `<rect x="${left}" y="${y - 10}" width="${kw}" height="20" rx="5" fill="#ffffff" stroke="#b9c2d3"/><text x="${left + kw/2}" y="${y + 0.5}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="#5b6478">${k}</text>` +
+           `<text x="${left + kw + 6}" y="${y + 0.5}" dominant-baseline="central" font-size="12" fill="#8a93a6">${t}</text>`;
+  });
+  return out;
+}
+let AMODE = null; // organização automática do desenho atual: as linhas saem sempre pelo mesmo lado
 function anchors(a, b){
   const ga = geom(a), gb = geom(b), dx = b.x - a.x, dy = b.y - a.y;
   const gx = Math.abs(dx) - (ga.w + gb.w) / 2, gy = Math.abs(dy) - (ga.h + gb.h) / 2;
-  const horiz = gx > gy || (gx > 24 && gx > gy * 0.4); // ramos na diagonal saem pela lateral, como num mapa mental
+  const horiz = AMODE ? AMODE !== 'v' : gx > gy || (gx > 24 && gx > gy * 0.4); // ramos na diagonal saem pela lateral, como num mapa mental
   if (horiz) { const s = Math.sign(dx) || 1; return {h:true, s, x1:a.x + s*ga.w/2, y1:a.y, x2:b.x - s*gb.w/2, y2:b.y}; }
   const s = Math.sign(dy) || 1; return {h:false, s, x1:a.x, y1:a.y + s*ga.h/2, x2:b.x, y2:b.y - s*gb.h/2};
 }
@@ -666,6 +687,15 @@ const unit = v => { const l = Math.hypot(v.x, v.y); return l > 1e-6 ? {x: v.x/l,
 function edgeGeom(a, b, e, style, j){
   const p = anchors(a, b); if (j) { p.x1 = j.x; p.y1 = j.y; } // sai do nó de ramificação
   const bx = (e && e.bend && e.bend.x) || 0, by = (e && e.bend && e.bend.y) || 0;
+  if (j && style !== 'straight' && style !== 'elbow' && !bx && !by) { // em chave: tronco único saindo da bolinha, cantos arredondados
+    const sg = p.s, H = p.h, a1 = H ? p.x1 : p.y1, b1 = H ? p.y1 : p.x1, a2 = H ? p.x2 : p.y2, b2 = H ? p.y2 : p.x2;
+    const db = b2 - b1, sb = Math.sign(db), r = Math.max(0, Math.min(14, Math.abs(db) / 2, Math.abs(a2 - a1) / 2));
+    const P = (u, v) => H ? u + ',' + v : v + ',' + u, at = a1 + sg * r;
+    const d = Math.abs(db) < 1 ? 'M' + P(a1, b1) + ' L' + P(a2, b2)
+      : 'M' + P(a1, b1) + ' Q' + P(at, b1) + ' ' + P(at, b1 + sb * r) + ' L' + P(at, b2 - sb * r) + ' Q' + P(at, b2) + ' ' + P(at + sg * r, b2) + ' L' + P(a2, b2);
+    const mu = (at + sg * r + a2) / 2, dir = H ? {x: sg, y: 0} : {x: 0, y: sg};
+    return {d, mx: H ? mu : b2, my: H ? b2 : mu, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, t0: dir, t1: dir};
+  }
   let d, mx, my, t0, t1;
   if (style === 'straight') {
     const m0x = (p.x1+p.x2)/2, m0y = (p.y1+p.y2)/2;
@@ -719,8 +749,12 @@ const JD = 16; // distância do nó de ramificação até a borda da caixa
 const knotsOn = st => st.knots !== false;
 const knotPt = (n, g, h, s) => h ? {x: n.x + s * (g.w/2 + JD), y: n.y} : {x: n.x, y: n.y + s * (g.h/2 + JD)};
 function content(d, o = {}){
+  const prevMode = AMODE; AMODE = (d.settings && d.settings.autoMode) || null;
+  try { return contentInner(d, o); } finally { AMODE = prevMode; }
+}
+function contentInner(d, o){
   const byId = new Map(d.nodes.map(n => [n.id, n])); const st = d.settings || {};
-  let E = '', N = '', J = '';
+  let E = '', N = '', J = '', T = ''; // T: botões da caixa selecionada, por cima de tudo
   const hs = 1 / Math.min(1, Math.max(o.k || 1, 0.45)); // alças maiores com zoom baixo, para dar para pegar
   const bi = branchInfo(d), hid = bi.hid, useK = knotsOn(st), knots = new Map();
   const hasIn = new Set(d.edges.map(e => e.to)); // a primeira caixa (sem ninguém antes) não tem bolinha
@@ -776,12 +810,17 @@ function content(d, o = {}){
       const dir = childDir(n);
       const kn = knots.has(n.id + '|' + dir.h + '|' + dir.s), off = kn ? JD + 22*hs : 16*hs; // ⊕ fica depois da bolinha
       const hx = dir.h ? dir.s * (g.w/2 + off) : 0, hy = dir.h ? 0 : dir.s * (g.h/2 + off);
-      N += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy}) scale(${hs})"><circle r="9" fill="#2f6fed"/><path d="M-4,0H4M0,-4V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><title>Clique: novo subtópico · Arraste: conectar</title></g>`;
-      N += `<g class="resizeh" data-resize="${n.id}" transform="translate(${g.w/2},${g.h/2}) scale(${hs})"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#ffffff" stroke="#2f6fed" stroke-width="2"/><title>Arraste para mudar o tamanho da caixa</title></g>`;
+      const plus = '<circle r="10" fill="#2f8cf0"/><path d="M-4.5,0H4.5M0,-4.5V4.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>', sib = hasIn.has(n.id);
+      T += `<g transform="translate(${n.x},${n.y})">`; T += `<g class="handle" data-handle="${n.id}" transform="translate(${hx},${hy}) scale(${hs})">${plus}<title>Clique: novo tópico filho (Tab) · Arraste: conectar</title></g>`;
+      if (sib) { const sx = dir.h ? 0 : g.w/2 + 16*hs, sy = dir.h ? g.h/2 + 16*hs : 0; // ⊕ do irmão: embaixo (ou ao lado, no vertical)
+        T += `<g class="handle sibh" data-sib="${n.id}" transform="translate(${sx},${sy}) scale(${hs})">${plus}<title>Clique: novo tópico irmão (Enter)</title></g>`; }
+      if (!kn) T += `<g class="khint" transform="translate(${hx},${hy}) scale(${hs})">${hintSvg(dir.h ? dir.s : 1, dir.h ? 0 : 1, sib)}</g>`;
+      T += `<g class="resizeh" data-resize="${n.id}" transform="translate(${g.w/2},${g.h/2}) scale(${hs})"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#ffffff" stroke="#2f6fed" stroke-width="2"/><title>Arraste para mudar o tamanho da caixa</title></g>`;
+      T += '</g>';
     }
     N += '</g>';
   }
-  return E + N + J;
+  return E + N + J + T;
 }
 function bounds(d){
   if (!d.nodes.length) return {x:-150, y:-100, w:300, h:200};
@@ -799,7 +838,7 @@ function exportSvg(d, {pad = 40, bg = true, thumb = false} = {}){
 }
 
 /* ================= layout automático ================= */
-function autoLayout(d, mode){
+function autoLayout(d, mode, keep){
   const H = mode !== 'v', GM = H ? 70 : 60, GC = H ? 18 : 30;
   const byId = new Map(d.nodes.map(n => [n.id, n]));
   const out = new Map();
@@ -809,7 +848,9 @@ function autoLayout(d, mode){
   const before = new Map(d.nodes.map(n => [n.id, {x: n.x, y: n.y}]));
   const kids = new Map(), seen = new Set(), roots = [];
   const bfs = r => { roots.push(r); seen.add(r); const q = [r];
-    while (q.length) { const id = q.shift(), ks = []; for (const t of coll.has(id) ? [] : out.get(id) || []) if (!seen.has(t)) { seen.add(t); ks.push(t); q.push(t); } kids.set(id, ks); } };
+    while (q.length) { const id = q.shift(), ks = []; for (const t of coll.has(id) ? [] : out.get(id) || []) if (!seen.has(t)) { seen.add(t); ks.push(t); q.push(t); }
+      if (keep) ks.sort((p, q2) => H ? before.get(p).y - before.get(q2).y : before.get(p).x - before.get(q2).x); // ordem = posição atual
+      kids.set(id, ks); } };
   d.nodes.forEach(n => { if (!inc.has(n.id) && !seen.has(n.id) && !hid.has(n.id)) bfs(n.id); });
   d.nodes.forEach(n => { if (!seen.has(n.id) && !hid.has(n.id)) bfs(n.id); });
   const mainS = id => { const g = geom(byId.get(id)); return H ? g.w : g.h; };
@@ -825,7 +866,8 @@ function autoLayout(d, mode){
   let c = 0;
   for (const r of roots) {
     if (mode === 'mind') {
-      const ks = kids.get(r), half = Math.ceil(ks.length / 2), R = ks.slice(0, half), L = ks.slice(half).reverse();
+      const ks = kids.get(r), half = Math.ceil(ks.length / 2), rx = before.get(r).x;
+      const R = keep ? ks.filter(k => before.get(k).x >= rx) : ks.slice(0, half), L = keep ? ks.filter(k => before.get(k).x < rx) : ks.slice(half).reverse();
       const s = Math.max(crossS(r), blk(R), blk(L)), cc = c + s/2;
       set(r, 0, cc); placeKids(r, 0, cc, R, 1); placeKids(r, 0, cc, L, -1); c += s + 60;
     } else { const s = span(r); place(r, 0, c + s/2, 1); c += s + 60; }
@@ -842,7 +884,7 @@ function mk(nodes, edges, layout, settings = {}){
   const d = {
     nodes: nodes.map(([k, text, shape = 'rect', color = 'blue']) => { const id = uid(); ids[k] = id; return {id, x:0, y:0, text, shape, color}; }),
     edges: edges.map(([a, b, label = '']) => ({id: uid(), from: ids[a], to: ids[b], label})),
-    settings: Object.assign({edgeStyle:'curve', arrows:true, layout}, settings)
+    settings: Object.assign({edgeStyle:'curve', arrows:true, layout}, layout !== 'v' ? {autoMode: layout} : {}, settings)
   };
   autoLayout(d, layout); return d;
 }
@@ -993,6 +1035,7 @@ function updateToolbar(){
   $('#btnAddChild').disabled = sel.size !== 1; $('#btnAddSib').disabled = sel.size !== 1;
   $$('[data-edge-style]').forEach(b => b.classList.toggle('on', doc.settings.edgeStyle === b.dataset.edgeStyle));
   $('#btnArrows').textContent = (doc.settings.arrows !== false ? '☑' : '☐') + ' Mostrar setas';
+  $('#btnAutoLay').textContent = (doc.settings.autoMode ? '☑' : '☐') + ' Organizar sozinho';
   $('#btnKnots').textContent = (knotsOn(doc.settings) ? '☑' : '☐') + ' Nó de ramificação';
   $$('[data-layout]').forEach(b => b.classList.toggle('on', doc.settings.layout === b.dataset.layout));
 }
@@ -1023,7 +1066,12 @@ function childStyle(p, idx){
 }
 function addChild(pid){
   const p = nodeById(pid); if (!p) return;
-  const dir = childDir(p), kids = doc.edges.filter(e => e.from === pid).map(e => nodeById(e.to)).filter(Boolean);
+  const kids = doc.edges.filter(e => e.from === pid).map(e => nodeById(e.to)).filter(Boolean);
+  let dir = childDir(p);
+  if (doc.settings.autoMode === 'mind' && !doc.edges.some(e => e.to === pid)) {
+    const r = kids.filter(k => k.x >= p.x).length, l = kids.length - r; dir = {h: true, s: l < r ? -1 : 1};
+    kids.splice(0, kids.length, ...kids.filter(k => (k.x >= p.x) === (dir.s > 0)));
+  }
   const n = Object.assign({id: uid(), text: 'Novo tópico', x: 0, y: 0}, childStyle(p, kids.length));
   const gp = geom(p), gn = geom(n);
   if (dir.h) { n.x = p.x + dir.s * (gp.w/2 + 70 + gn.w/2); n.y = kids.length ? Math.max(...kids.map(k => k.y + geom(k).h/2)) + 18 + gn.h/2 : p.y; }
@@ -1036,8 +1084,9 @@ function addSibling(id){
   const dir = p ? childDir(p) : {h: doc.settings.layout !== 'v', s: 1};
   const n = {id: uid(), text: 'Novo tópico', x: s.x, y: s.y, shape: s.shape === 'round' || s.shape === 'diamond' ? 'rect' : s.shape, color: s.color};
   const gs = geom(s), gn = geom(n);
-  if (dir.h) n.y = s.y + gs.h/2 + 18 + gn.h/2; else n.x = s.x + gs.w/2 + 30 + gn.w/2;
-  avoid(n, dir.h); createAndEdit(n, p ? p.id : null);
+  if (doc.settings.autoMode && p) { if (dir.h) n.y = s.y + 0.5; else n.x = s.x + 0.5; } // a organização põe logo depois
+  else { if (dir.h) n.y = s.y + gs.h/2 + 18 + gn.h/2; else n.x = s.x + gs.w/2 + 30 + gn.w/2; avoid(n, dir.h); }
+  createAndEdit(n, p ? p.id : null);
 }
 function addFree(pt){
   let x, y;
@@ -1269,6 +1318,8 @@ svg.addEventListener('pointerdown', e => {
     if (isDouble('b' + id, e)) { drag = null; startEdgeEdit(id); return; }
     drag = {type:'bend', id, sx:e.clientX, sy:e.clientY, b0: Object.assign({x:0, y:0}, ed.bend), moved:false}; return;
   }
+  const sb = t.closest('[data-sib]');
+  if (sb) { drag = null; addSibling(sb.dataset.sib); return; }
   const ab = t.closest('[data-att]');
   if (ab) { drag = null; sel = new Set([ab.dataset.att]); selEdge = null; render(); openAtt(ab.dataset.att); return; }
   if (h) { drag = {type:'connect', from:h.dataset.handle, sx:e.clientX, sy:e.clientY}; return; }
@@ -1339,7 +1390,7 @@ function endDrag(e){
   const d = drag; drag = null; svg.classList.remove('panning'); overlay.innerHTML = '';
   if ((d.type === 'resize' || d.type === 'bend') && d.moved) save();
   if (d.type === 'move') {
-    if (d.moved) { delete doc.settings.autoMode; save(); } // arrumou à mão: recolher não reorganiza mais
+    if (d.moved) save(); // organização automática: soltar entre irmãs muda a ordem; do outro lado do centro, muda de lado
     else if (d.was && !d.multi && sel.size > 1) { sel = new Set([d.id]); render(); }
   } else if (d.type === 'pan') {
     if (!d.moved) { sel.clear(); selEdge = null; render(); } else saveViewSoon();
@@ -1445,11 +1496,16 @@ $('#btnAddFree').onclick = () => addFree();
 $('#btnEdgeLabel').onclick = () => selEdge && startEdgeEdit(selEdge);
 $('#btnEdgeFlip').onclick = () => { const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); [ed.from, ed.to] = [ed.to, ed.from]; render(); save(); };
 $$('[data-edge-style]').forEach(b => b.onclick = () => { snapshot(); doc.settings.edgeStyle = b.dataset.edgeStyle; render(); save(); });
+$('#btnAutoLay').onclick = () => {
+  snapshot();
+  if (doc.settings.autoMode) delete doc.settings.autoMode;
+  else { doc.settings.autoMode = doc.settings.layout || 'mind'; autoLayout(doc, doc.settings.autoMode, true); }
+  render(); save(); toast(doc.settings.autoMode ? 'Organização automática ligada' : 'Organização automática desligada: arraste as caixas livremente');
+};
 $('#btnKnots').onclick = () => { snapshot(); doc.settings.knots = !knotsOn(doc.settings); render(); save(); };
 function toggleCollapse(id){
   const n = nodeById(id); if (!n) return; snapshot();
   if (n.collapsed) delete n.collapsed; else n.collapsed = true;
-  if (doc.settings.autoMode) autoLayout(doc, doc.settings.autoMode); // mapa organizado: reorganiza para fechar / abrir espaço
   sel = new Set([id]); selEdge = null; render(); save();
 }
 $('#btnArrows').onclick = () => { snapshot(); doc.settings.arrows = doc.settings.arrows === false; render(); save(); };
