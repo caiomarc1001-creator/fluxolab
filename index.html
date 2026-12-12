@@ -279,7 +279,7 @@ body:not(.authed) #app{visibility:hidden}
         <div class="mwrap"><button class="tb" data-menu="mStroke" title="Traço e espessura da linha">┅ Traço ▾</button>
           <div class="menu left" id="mStroke">
             <button data-dash="solid">━━━ Contínua</button><button data-dash="dashed">━ ━ ━ Tracejada</button><button data-dash="dotted">• • • • Pontilhada</button>
-            <hr><button data-ew="1">Fina</button><button data-ew="2">Normal</button><button data-ew="3">Grossa</button><button data-ew="5">Extra grossa</button>
+            <hr><button data-ew="1.5">Fina</button><button data-ew="3">Normal</button><button data-ew="4.5">Grossa</button><button data-ew="6">Extra grossa</button>
           </div></div>
         <span id="edgeSwatches" class="grp"></span>
         <span class="sep"></span>
@@ -692,10 +692,11 @@ function edgeGeom(a, b, e, style, j){
   const bx = (e && e.bend && e.bend.x) || 0, by = (e && e.bend && e.bend.y) || 0;
   if (j && style !== 'straight' && style !== 'elbow' && !bx && !by) { // em chave: tronco único saindo da bolinha, cantos arredondados
     const sg = p.s, H = p.h, a1 = H ? p.x1 : p.y1, b1 = H ? p.y1 : p.x1, a2 = H ? p.x2 : p.y2, b2 = H ? p.y2 : p.x2;
-    const db = b2 - b1, sb = Math.sign(db), r = Math.max(0, Math.min(14, Math.abs(db) / 2, Math.abs(a2 - a1) / 2));
+    const db = b2 - b1, sb = Math.sign(db), r = Math.max(0, Math.min(24, Math.abs(db) / 2, Math.abs(a2 - a1) / 2));
     const P = (u, v) => H ? u + ',' + v : v + ',' + u, at = a1 + sg * r;
     const d = Math.abs(db) < 1 ? 'M' + P(a1, b1) + ' L' + P(a2, b2)
-      : 'M' + P(a1, b1) + ' Q' + P(at, b1) + ' ' + P(at, b1 + sb * r) + ' L' + P(at, b2 - sb * r) + ' Q' + P(at, b2) + ' ' + P(at + sg * r, b2) + ' L' + P(a2, b2);
+      : 'M' + P(a1, b1) + ' C' + P(a1 + sg * r * .75, b1) + ' ' + P(at, b1 + sb * r * .2) + ' ' + P(at, b1 + sb * r) + // curva larga saindo do nó
+        ' L' + P(at, b2 - sb * r) + ' C' + P(at, b2 - sb * r * .2) + ' ' + P(at + sg * r * .25, b2) + ' ' + P(at + sg * r, b2) + ' L' + P(a2, b2); // e entrando na caixa
     const mu = (at + sg * r + a2) / 2, dir = H ? {x: sg, y: 0} : {x: 0, y: sg};
     return {d, mx: H ? mu : b2, my: H ? b2 : mu, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, t0: dir, t1: dir};
   }
@@ -731,7 +732,7 @@ function headSvg(kind, tip, u, w, color){
     default: return `<polygon class="head" points="${f(tip.x)},${f(tip.y)} ${f(bx+nx*W)},${f(by+ny*W)} ${f(bx-nx*W)},${f(by-ny*W)}" fill="${color}" stroke="${color}" stroke-linejoin="round"/>`;
   }
 }
-const EDGE_GRAY = '#8a93a6';
+const EDGE_GRAY = '#8a93a6', EDGE_W = 3; // espessura padrão das linhas
 const edgeDir = (e, st) => e.dir || (st.arrows !== false ? 'end' : 'none');
 const DASH = {dashed: w => `${w*4} ${w*3}`, dotted: w => `0.1 ${w*3}`};
 const LFONT = '12px ' + FONTFAM;
@@ -765,9 +766,9 @@ function contentInner(d, o){
     const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b || hid.has(e.from)) continue;
     const an = anchors(a, b), kk = a.id + '|' + an.h + '|' + an.s;
     const kOk = hasIn.has(a.id) || a.collapsed;
-    if (kOk && !knots.has(kk)) knots.set(kk, {n: a, h: an.h, s: an.s, col: e.color || EDGE_GRAY});
+    if (kOk && !knots.has(kk)) knots.set(kk, {n: a, h: an.h, s: an.s, col: e.color || EDGE_GRAY, w: e.w || EDGE_W});
     if (hid.has(e.to)) continue;
-    const p = edgeGeom(a, b, e, st.edgeStyle, useK && kOk ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || 2, dir = edgeDir(e, st), head = e.head || 'triangle';
+    const p = edgeGeom(a, b, e, st.edgeStyle, useK && kOk ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || EDGE_W, dir = edgeDir(e, st), head = e.head || 'triangle';
     const dash = DASH[e.dash] ? ` stroke-dasharray="${DASH[e.dash](w)}" stroke-linecap="round"` : '';
     E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
          `<path class="vis" d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}"${dash}/>`;
@@ -789,10 +790,10 @@ function contentInner(d, o){
     const cnt = bi.count.get(n.id) || 0, label = coll ? `Expandir (${cnt} ${cnt === 1 ? 'item' : 'itens'})` : 'Recolher';
     mctx.font = '12px ' + FONTFAM; const tw = mctx.measureText(label).width + 22;
     const tip = o.noBadge ? '' : `<g class="jtip" transform="translate(${k.h ? 0 : 26 * k.s + (k.s > 0 ? tw/2 - 10 : -tw/2 + 10)},${k.h ? 26 : 0})"><rect x="${-tw/2}" y="-12" width="${tw}" height="24" rx="12" fill="#4a4f63"/><text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#ffffff">${label}</text></g>`;
-    J += `<g class="junc${coll ? ' coll' : ''}" data-junc="${n.id}"><path d="M${ax},${ay} L${j.x},${j.y}" stroke="${k.col}" stroke-width="2" fill="none" pointer-events="none"/>` +
+    J += `<g class="junc${coll ? ' coll' : ''}" data-junc="${n.id}"><path d="M${ax},${ay} L${j.x},${j.y}" stroke="${k.col}" stroke-width="${k.w}" fill="none" pointer-events="none"/>` +
          `<g transform="translate(${j.x},${j.y}) scale(${hs})">` +
          (coll ? `<circle r="10" fill="#ffffff" stroke="${k.col}" stroke-width="2"/><text text-anchor="middle" dominant-baseline="central" y="0.5" font-size="10.5" font-weight="700" fill="${k.col}">${cnt > 99 ? '99+' : cnt}</text>`
-               : `<circle class="jdot" r="6" fill="#ffffff" stroke="${k.col}" stroke-width="2.4"/>`) +
+               : `<circle class="jdot" r="6.5" fill="#ffffff" stroke="${k.col}" stroke-width="3"/>`) +
          `<circle r="13" fill="transparent"/>${tip}</g></g>`;
   }
   for (const n of d.nodes) {
@@ -1030,7 +1031,7 @@ function updateToolbar(){
     $$('[data-dir]').forEach(b => b.classList.toggle('on', edgeDir(ed, st) === b.dataset.dir));
     $$('[data-head]').forEach(b => b.classList.toggle('on', (ed.head || 'triangle') === b.dataset.head));
     $$('[data-dash]').forEach(b => b.classList.toggle('on', (ed.dash || 'solid') === b.dataset.dash));
-    $$('[data-ew]').forEach(b => b.classList.toggle('on', (ed.w || 2) === +b.dataset.ew));
+    $$('[data-ew]').forEach(b => b.classList.toggle('on', (ed.w || EDGE_W) === +b.dataset.ew));
     $$('#edgeSwatches .sw').forEach(b => b.classList.toggle('on', (ed.color || EDGE_GRAY) === b.dataset.ecolor));
     $('#btnEdgeStraight').disabled = !(ed.bend && (ed.bend.x || ed.bend.y));
   }
@@ -1486,7 +1487,7 @@ function setEdge(k, v){ const ed = doc.edges.find(x => x.id === selEdge); if (!e
 $$('[data-dir]').forEach(b => b.onclick = () => setEdge('dir', b.dataset.dir));
 $$('[data-head]').forEach(b => b.onclick = () => setEdge('head', b.dataset.head === 'triangle' ? null : b.dataset.head));
 $$('[data-dash]').forEach(b => b.onclick = () => setEdge('dash', b.dataset.dash === 'solid' ? null : b.dataset.dash));
-$$('[data-ew]').forEach(b => b.onclick = () => setEdge('w', +b.dataset.ew === 2 ? null : +b.dataset.ew));
+$$('[data-ew]').forEach(b => b.onclick = () => setEdge('w', +b.dataset.ew === EDGE_W ? null : +b.dataset.ew));
 $('#edgeSwatches').innerHTML = [EDGE_GRAY, '#2b3445', ...COLORS.filter(c => !['gray', 'dark'].includes(c.id)).map(c => c.stroke)]
   .map(c => `<button class="sw" data-ecolor="${c}" title="Cor da linha" style="background:${c};border-color:${c}"></button>`).join('');
 $$('#edgeSwatches .sw').forEach(b => b.onclick = () => setEdge('color', b.dataset.ecolor === EDGE_GRAY ? null : b.dataset.ecolor));
