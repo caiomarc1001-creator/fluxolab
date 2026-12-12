@@ -678,7 +678,10 @@ let AMODE = null; // organização automática do desenho atual: as linhas saem 
 function anchors(a, b){
   const ga = geom(a), gb = geom(b), dx = b.x - a.x, dy = b.y - a.y;
   const gx = Math.abs(dx) - (ga.w + gb.w) / 2, gy = Math.abs(dy) - (ga.h + gb.h) / 2;
-  const horiz = AMODE ? AMODE !== 'v' : gx > gy || (gx > 24 && gx > gy * 0.4); // ramos na diagonal saem pela lateral, como num mapa mental
+  // a linha sai pelo lado da direção do mapa (laterais, ou em cima/embaixo no vertical) e só muda
+  // quando a caixa filha é arrastada para o outro lado da caixa mãe (ou fica bem em cima/embaixo dela)
+  const M = AMODE || (typeof doc !== 'undefined' && doc && doc.settings ? doc.settings.autoMode || doc.settings.layout || 'h' : null);
+  const horiz = M ? (M !== 'v' ? gx >= 0 || gy < 0 : gy < 0 && gx >= 0) : gx > gy || (gx > 24 && gx > gy * 0.4);
   if (horiz) { const s = Math.sign(dx) || 1; return {h:true, s, x1:a.x + s*ga.w/2, y1:a.y, x2:b.x - s*gb.w/2, y2:b.y}; }
   const s = Math.sign(dy) || 1; return {h:false, s, x1:a.x, y1:a.y + s*ga.h/2, x2:b.x, y2:b.y - s*gb.h/2};
 }
@@ -749,7 +752,7 @@ const JD = 16; // distância do nó de ramificação até a borda da caixa
 const knotsOn = st => st.knots !== false;
 const knotPt = (n, g, h, s) => h ? {x: n.x + s * (g.w/2 + JD), y: n.y} : {x: n.x, y: n.y + s * (g.h/2 + JD)};
 function content(d, o = {}){
-  const prevMode = AMODE; AMODE = (d.settings && d.settings.autoMode) || null;
+  const prevMode = AMODE; AMODE = d.settings ? d.settings.autoMode || d.settings.layout || 'h' : null;
   try { return contentInner(d, o); } finally { AMODE = prevMode; }
 }
 function contentInner(d, o){
