@@ -129,6 +129,8 @@ body.noside #side{display:none}
 .junc .jtip{opacity:0;transition:opacity .15s;pointer-events:none}
 .junc:hover .jtip{opacity:1}
 .junc:hover .jdot{fill:#eef3ff}
+.ecount{font-size:12px;font-weight:600;color:var(--accent);background:#eef3ff;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.ecount:empty{display:none}
 .acolor{font-weight:700;border-bottom:3px solid #d93f3f;line-height:1}
 /* anexos */
 .attb{cursor:pointer}
@@ -296,6 +298,8 @@ body:not(.authed) #app{visibility:hidden}
           </div></div>
         <span id="edgeSwatches" class="grp"></span>
         <span class="sep"></span>
+        <span class="ecount" id="edgeCount"></span>
+        <button class="tb" id="btnEdgeAll" title="Selecionar todas as linhas para mudar o estilo de uma vez (Shift+clique junta linhas específicas)">⇶ Todas</button>
         <button class="tb" id="btnEdgeStraight" title="Tira a curva feita à mão (para curvar, arraste a bolinha no meio da linha)">⟲ Endireitar</button>
         <button class="tb" id="btnEdgeLabel" title="Escrever texto na linha (duplo clique na linha)">✎ Texto</button>
         <button class="tb" id="btnEdgeFlip" title="Inverter o sentido da linha">⇄ Inverter</button>
@@ -309,6 +313,7 @@ body:not(.authed) #app{visibility:hidden}
           <button data-edge-style="straight">╱ Retas</button>
           <button data-edge-style="elbow">┐ Ortogonais</button>
           <hr><button id="btnArrows">➜ Mostrar setas</button>
+          <button id="btnEditAllEdges" title="Seleciona todas as linhas: cor, espessura, traço e setas mudam em todas de uma vez, e as próximas linhas seguem o mesmo estilo">✎ Editar todas as linhas</button>
           <button id="btnKnots" title="Bolinha na saída da caixa, de onde partem as linhas (clique nela para recolher o ramo)">◉ Nó de ramificação</button>
         </div></div>
       <div class="mwrap"><button class="tb" data-menu="mLayout" title="Organizar automaticamente">⚡ Organizar ▾</button>
@@ -406,6 +411,7 @@ body:not(.authed) #app{visibility:hidden}
       <kbd>● na linha</kbd><span>Arraste a bolinha no meio da linha selecionada para curvá-la · “Endireitar” desfaz a curva</span>
       <kbd>◉ Nó de ramificação</kbd><span>Bolinha de onde saem as linhas da caixa · clique para recolher o ramo (o número mostra quantos itens estão escondidos) e clique de novo para expandir · liga/desliga em “Linhas”</span>
       <kbd>⚡ Organizar sozinho</kbd><span>Em “Organizar”: o desenho se reorganiza a cada mudança, com as caixas irmãs centralizadas no mesmo nó · arraste uma caixa entre as irmãs para mudar a ordem</span>
+      <kbd>Linhas juntas</kbd><span>“Linhas › Editar todas as linhas” (ou “⇶ Todas” com uma linha selecionada) muda cor, espessura, traço e setas de todas de uma vez, e as próximas seguem o estilo · Shift+clique junta linhas específicas</span>
       <kbd>📎 Anexos</kbd><span>Imagens, arquivos (até 5 MB) e links em cada caixa · arraste arquivos até a caixa ou cole uma imagem com Ctrl+V · duplo clique na imagem: tela cheia, com ← → para passar · “🖼 Exibir” escolhe como aparecem na caixa: só a capa, miniaturas, grandes ou carrossel</span>
     </div>
     <div class="btns"><button class="primary" data-close>Entendi</button></div>
@@ -848,7 +854,7 @@ function contentInner(d, o){
     if (hid.has(e.to)) continue;
     const p = edgeGeom(a, b, e, st.edgeStyle, useK && kOk ? knotPt(a, geom(a), an.h, an.s) : null), col = e.color || EDGE_GRAY, w = e.w || EDGE_W, dir = edgeDir(e, st), head = e.head || 'triangle';
     const dash = DASH[e.dash] ? ` stroke-dasharray="${DASH[e.dash](w)}" stroke-linecap="round"` : '';
-    E += `<g class="edge${o.selEdge === e.id ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
+    E += `<g class="edge${o.selEdge === e.id || (o.selEdges && o.selEdges.has(e.id)) ? ' sel' : ''}" data-edge="${e.id}"><path class="hit" d="${p.d}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 10)}"/>` +
          `<path class="vis" d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}"${dash}/>`;
     if (dir === 'end' || dir === 'both') E += headSvg(head, {x: p.x2, y: p.y2}, p.t1, w, col);
     if (dir === 'start' || dir === 'both') E += headSvg(head, {x: p.x1, y: p.y1}, {x: -p.t0.x, y: -p.t0.y}, w, col);
@@ -857,7 +863,7 @@ function contentInner(d, o){
       const lw = Math.max(...ls.map(l => mctx.measureText(l).width)) + 14, lh = ls.length * 15 + 8;
       E += `<g transform="translate(${p.mx},${p.my})"><rect x="${-lw/2}" y="${-lh/2}" width="${lw}" height="${lh}" rx="5" fill="#ffffff" stroke="#e2e5ea"/>${textSvg(ls, '#4a5368', false, 12, 15)}</g>`;
     }
-    if (o.selEdge === e.id && !o.editingEdge)
+    if (o.selEdge === e.id && !o.editingEdge && !(o.selEdges && o.selEdges.size > 1))
       E += `<g class="bendh" data-bend="${e.id}" transform="translate(${p.mx},${p.my}) scale(${hs})"><circle r="7" fill="#ffffff" stroke="#2f6fed" stroke-width="2.5"/><circle r="2.5" fill="#2f6fed"/><title>Arraste para curvar a linha · duplo clique: escrever texto</title></g>`;
     E += '</g>';
   }
@@ -1012,6 +1018,8 @@ const BUILTIN = [
 BUILTIN.forEach(t => { Object.defineProperty(t, 'preview', {get(){ return this._p || (this._p = this.build()); }}); });
 
 /* ================= estado do editor ================= */
+let edgeSet = new Set(); // linhas selecionadas juntas (Shift+clique ou “todas”); selEdge é a principal
+const selEdgeIds = () => !selEdge ? [] : edgeSet.has(selEdge) ? [...edgeSet].filter(id => doc.edges.some(e => e.id === id)) : [selEdge];
 let doc = null, sel = new Set(), selEdge = null, undo = [], redo = [], editing = null, drag = null, clip = null, tab = 'docs', last = {};
 const svg = $('#canvas'), vp = $('#vp'), layer = $('#layer'), overlay = $('#overlay'), stage = $('#stage');
 const nodeById = id => doc.nodes.find(n => n.id === id);
@@ -1078,7 +1086,7 @@ function render(){
   if (!doc) return;
   const one = sel.size === 1 && !editing ? [...sel][0] : null;
   hidNow = branchInfo(doc).hid; if ([...sel].some(id => hidNow.has(id))) sel = new Set([...sel].filter(id => !hidNow.has(id)));
-  layer.innerHTML = content(doc, {sel, selEdge, handle: one, k: doc.view ? doc.view.k : 1,
+  layer.innerHTML = content(doc, {sel, selEdge, selEdges: new Set(selEdgeIds()), handle: one, k: doc.view ? doc.view.k : 1,
     editing: editing && editing.kind === 'node' ? editing.id : null,
     editingEdge: editing && editing.kind === 'edge' ? editing.id : null});
   $('#emptyHint').style.display = doc.nodes.length ? 'none' : 'flex';
@@ -1101,7 +1109,9 @@ function updateToolbar(){
   if (ns.length === 1) $$('#mGal [data-gal]').forEach(b => b.classList.toggle('on', (ns[0].gal || 'one') === b.dataset.gal));
   const fsAll = ns.length && ns.every(n => (n.fs || 14) === (ns[0].fs || 14)) ? (ns[0].fs || 14) : null;
   $$('[data-fs]').forEach(b => b.classList.toggle('on', +b.dataset.fs === fsAll));
-  const ed = selEdge && doc.edges.find(x => x.id === selEdge);
+  const ed = selEdge && doc.edges.find(x => x.id === selEdge), nE = selEdgeIds().length;
+  $('#edgeCount').textContent = nE > 1 ? (nE === doc.edges.length ? `todas (${nE})` : `${nE} linhas`) : '';
+  $('#btnEdgeLabel').disabled = nE > 1; $('#btnEdgeAll').classList.toggle('on', nE > 1 && nE === doc.edges.length);
   if (ed) {
     const st = doc.settings;
     $$('[data-dir]').forEach(b => b.classList.toggle('on', edgeDir(ed, st) === b.dataset.dir));
@@ -1137,7 +1147,7 @@ function avoid(n, h){ for (let i = 0; i < 300 && overlaps(n); i++) { if (h) n.y 
 function createAndEdit(n, fromId){
   snapshot(); doc.nodes.push(n);
   const fromN = fromId && nodeById(fromId); if (fromN && fromN.collapsed) delete fromN.collapsed; // novo filho: abre o ramo
-  if (fromId) doc.edges.push({id: uid(), from: fromId, to: n.id, label: ''});
+  if (fromId) doc.edges.push(newEdge(fromId, n.id));
   sel = new Set([n.id]); selEdge = null; render(); save(); ensureVisible(n); startEdit(n.id, {isNew: true});
 }
 function childStyle(p, idx){
@@ -1178,10 +1188,10 @@ function addFree(pt){
 }
 function addEdge(from, to){
   if (from === to || doc.edges.some(e => e.from === from && e.to === to)) return;
-  snapshot(); doc.edges.push({id: uid(), from, to, label: ''}); render(); save();
+  snapshot(); doc.edges.push(newEdge(from, to)); render(); save();
 }
 function delSel(){
-  if (selEdge) { snapshot(); doc.edges = doc.edges.filter(e => e.id !== selEdge); selEdge = null; }
+  if (selEdge) { const ids = selEdgeIds(); snapshot(); doc.edges = doc.edges.filter(e => !ids.includes(e.id)); selEdge = null; edgeSet = new Set(); }
   else if (sel.size) {
     let next = null;
     if (sel.size === 1) { const inE = doc.edges.find(e => e.to === [...sel][0]); if (inE) next = inE.from; }
@@ -1428,6 +1438,11 @@ svg.addEventListener('pointerdown', e => {
   }
   if (eEl) {
     const id = eEl.dataset.edge;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) { // várias linhas: Shift+clique junta / tira
+      const ids = new Set(selEdgeIds()); ids.has(id) ? ids.delete(id) : ids.add(id);
+      edgeSet = ids; selEdge = ids.size ? (ids.has(selEdge) ? selEdge : [...ids][0]) : null; sel.clear(); render(); drag = null; return;
+    }
+    edgeSet = new Set([id]);
     if (isDouble('e' + id, e)) { selEdge = id; sel.clear(); startEdgeEdit(id); return; }
     selEdge = id; sel.clear(); render(); drag = null; return;
   }
@@ -1568,7 +1583,21 @@ $('#btnAuto').onclick = () => {
   render(); save();
 };
 /* ---------- linhas: sentido, ponta, traço, espessura, cor, curva ---------- */
-function setEdge(k, v){ const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); if (v == null) delete ed[k]; else ed[k] = v; render(); save(); }
+function setEdge(k, v){
+  const ids = selEdgeIds(); if (!ids.length) return; snapshot();
+  for (const ed of doc.edges) if (ids.includes(ed.id)) { if (v == null) delete ed[k]; else ed[k] = v; }
+  if (ids.length === doc.edges.length && k !== 'bend') { // todas: as linhas novas seguem o mesmo estilo
+    const def = doc.settings.edgeDef = doc.settings.edgeDef || {}; if (v == null) delete def[k]; else def[k] = v;
+    if (!Object.keys(def).length) delete doc.settings.edgeDef;
+  }
+  render(); save();
+}
+const newEdge = (from, to) => Object.assign({id: uid(), from, to, label: ''}, clone((doc.settings && doc.settings.edgeDef) || {}));
+function selectAllEdges(){
+  if (editing) commitEdit(); if (!doc.edges.length) { toast('Este fluxograma ainda não tem linhas'); return; }
+  edgeSet = new Set(doc.edges.map(e => e.id)); selEdge = doc.edges[0].id; sel.clear(); render();
+  toast(`${doc.edges.length} linhas selecionadas: cor, espessura, traço e setas valem para todas`);
+}
 $$('[data-dir]').forEach(b => b.onclick = () => setEdge('dir', b.dataset.dir));
 $$('[data-head]').forEach(b => b.onclick = () => setEdge('head', b.dataset.head === 'triangle' ? null : b.dataset.head));
 $$('[data-dash]').forEach(b => b.onclick = () => setEdge('dash', b.dataset.dash === 'solid' ? null : b.dataset.dash));
@@ -1583,7 +1612,8 @@ $('#btnAddChild').onclick = () => sel.size === 1 && addChild([...sel][0]);
 $('#btnAddSib').onclick = () => sel.size === 1 && addSibling([...sel][0]);
 $('#btnAddFree').onclick = () => addFree();
 $('#btnEdgeLabel').onclick = () => selEdge && startEdgeEdit(selEdge);
-$('#btnEdgeFlip').onclick = () => { const ed = doc.edges.find(x => x.id === selEdge); if (!ed) return; snapshot(); [ed.from, ed.to] = [ed.to, ed.from]; render(); save(); };
+$('#btnEdgeFlip').onclick = () => { const ids = selEdgeIds(); if (!ids.length) return; snapshot(); doc.edges.forEach(ed => { if (ids.includes(ed.id)) [ed.from, ed.to] = [ed.to, ed.from]; }); render(); save(); };
+$('#btnEdgeAll').onclick = selectAllEdges; $('#btnEditAllEdges').onclick = selectAllEdges;
 $$('[data-edge-style]').forEach(b => b.onclick = () => { snapshot(); doc.settings.edgeStyle = b.dataset.edgeStyle; render(); save(); });
 $('#btnAutoLay').onclick = () => {
   snapshot();
